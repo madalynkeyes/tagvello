@@ -110,20 +110,29 @@ def add_to_watchlist(
     record_first_prices(conn, kroger, product_id, fetched)
     return fetch_watchlist(conn,user["id"],product_id)[0]
 
-
-
-
-
-
-# TODO (Madalyn)
+# remove an item from a user's watchlist
 @router.delete("/{product_id}", status_code=204)
 def remove_from_watchlist(
     product_id: int,
     user: dict = Depends(get_current_user),
     conn: psycopg.Connection = Depends(get_conn),
 ):
-    """Stop watching a product."""
-    # Decide: delete the row, or set active = false (keeps history, and the
-    # alert rules can be disabled instead of deleted)? 404 if it isn't on the list.
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    """Stop watching a product. Use soft delete: sets active = false. Alert rules 
+    are left alone, so the alert checker must skip inactive items. Returns 204 if 
+    successful, 404 if item wasn't on the list."""
+
+    cur = conn.execute(
+        """
+        UPDATE watchlist_items
+        SET active = false
+        WHERE product_id = %s 
+            AND user_id = %s
+            AND active = true
+        """,(product_id,user["id"])
+    )
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404,detail="Product not on watchlist")
     return Response(status_code=204)
+
+#TODO: make sure that the alert checker must filter on active (enabled) or else 
+# a person could get an alert for something not on their watchlist
