@@ -9,6 +9,7 @@ from app.deps import get_kroger
 from app.kroger import KrogerClient
 from app.schemas import WatchlistAdd, WatchlistItem
 from app.catalog import track_product
+from app.pricing import record_first_prices
 
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
@@ -82,8 +83,11 @@ def add_to_watchlist(
     """Watch a product from a search result. Starts tracking it at every store."""
     stores = conn.execute("SELECT external_location_id FROM stores ORDER BY id").fetchall()
     product = None
+    fetched = {}   # store location id -> Kroger response, reused for the first prices below
     for store in stores:
-        product = kroger.get_product(body.kroger_product_id,store["external_location_id"])
+        location_id = store["external_location_id"]
+        product = kroger.get_product(body.kroger_product_id, location_id)
+        fetched[location_id] = product
         if product is not None:
             break
     if product is None:
@@ -99,10 +103,11 @@ def add_to_watchlist(
         SET active = true
         """,(user["id"],product_id)
     )
-    # TODO (next session): a product that is new to Tagvello has no prices yet, so
-    # best_price/best_store/last_checked_at come back empty until the next daily ingest.
-    # Fix: record a first price at every store here (inside a small ingestion run),
-    # reusing the per-listing logic from worker/ingest.py via a shared function.
+    # Commit now so the item stays on the watchlist even if a price check below fails.
+    conn.commit()
+    # A product new to Tagvello has no prices yet, so record a first price at every
+    # store. Already-tracked products are skipped (no API calls).
+    record_first_prices(conn, kroger, product_id, fetched)
     return fetch_watchlist(conn,user["id"],product_id)[0]
 
 
