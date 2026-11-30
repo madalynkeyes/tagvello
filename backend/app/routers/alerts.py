@@ -10,15 +10,24 @@ from app.schemas import AlertCreate, AlertRule
 router = APIRouter(tags=["alerts"])
 
 
-# TODO (Madalyn)
+# get a list of all the alerts a user has for their watchlist items
 @router.get("/alerts", response_model=list[AlertRule])
 def list_alerts(
     user: dict = Depends(get_current_user),
     conn: psycopg.Connection = Depends(get_conn),
 ):
     """All of the user's alert rules."""
-    # alert_rules JOIN watchlist_items (for product_id, and to filter by user_id).
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    alerts = conn.execute(
+        """
+        SELECT ar.id, ar.target_price, ar.enabled, wi.product_id, ar.created_at
+        FROM alert_rules ar
+        JOIN watchlist_items wi ON ar.watchlist_item_id = wi.id
+        WHERE wi.user_id = %s
+            AND wi.active = true
+        ORDER BY product_id
+        """,(user["id"],)
+    ).fetchall()
+    return alerts
 
 
 # create an alert rule for item on watchlist with target price in the body
