@@ -21,7 +21,7 @@ def list_alerts(
     raise HTTPException(status_code=501, detail="Not implemented yet")
 
 
-# TODO (Madalyn)
+# create an alert rule for item on watchlist with target price in the body
 @router.post("/watchlist/{product_id}/alerts", response_model=AlertRule, status_code=201)
 def create_alert(
     product_id: int,
@@ -31,8 +31,29 @@ def create_alert(
 ):
     """'Email me when this drops below $X.'"""
     # Find the user's active watchlist item for this product (404 if none),
-    # then INSERT ... RETURNING the new rule.
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    # One alert per item: a second POST replaces the target price
+    watchlist_item = conn.execute(
+        """
+        SELECT id
+        FROM watchlist_items
+        WHERE product_id = %s
+            AND user_id = %s
+            AND active = true
+        """, (product_id,user["id"])
+    ).fetchone()
+    if watchlist_item is None:
+        raise HTTPException(status_code=404,detail="This product isn't on your watchlist")
+    alert = conn.execute(
+        """
+        INSERT INTO alert_rules (watchlist_item_id,target_price)
+        VALUES (%s,%s)
+        ON CONFLICT (watchlist_item_id) DO UPDATE SET target_price =
+        EXCLUDED.target_price, enabled = true
+        RETURNING id,target_price, enabled, created_at
+        """,(watchlist_item["id"],body.target_price)
+    ).fetchone()
+    alert["product_id"]=product_id
+    return alert
 
 
 # TODO (Madalyn)

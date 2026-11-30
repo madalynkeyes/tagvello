@@ -102,7 +102,8 @@ CREATE TABLE alert_rules (
     watchlist_item_id  BIGINT NOT NULL REFERENCES watchlist_items (id) ON DELETE CASCADE,
     target_price       NUMERIC(10,2) NOT NULL CHECK (target_price > 0),
     enabled            BOOLEAN NOT NULL DEFAULT true,
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (watchlist_item_id)
 );
 
 
