@@ -65,7 +65,7 @@ def create_alert(
     return alert
 
 
-# TODO (Madalyn)
+# delete an alert rule for an item on user's watchlist
 @router.delete("/alerts/{alert_id}", status_code=204)
 def delete_alert(
     alert_id: int,
@@ -74,7 +74,17 @@ def delete_alert(
 ):
     """Delete one of the user's alert rules."""
     # Important: only delete it if it belongs to this user. Otherwise anyone could
-    # delete anyone's alerts by guessing ids. (DELETE ... USING watchlist_items ...)
+    # delete anyone's alerts by guessing ids.
     # 404 if nothing was deleted (cur.rowcount == 0).
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    cur = conn.execute(
+        """
+        DELETE FROM alert_rules ar
+        USING watchlist_items wi
+        WHERE ar.watchlist_item_id = wi.id
+            AND ar.id = %s
+            AND wi.user_id = %s
+        """,(alert_id,user["id"])
+    )
+    if cur.rowcount==0:
+        raise HTTPException(status_code=404,detail="Alert not found")
     return Response(status_code=204)
