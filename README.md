@@ -113,7 +113,7 @@ erDiagram
     INGESTION_RUNS ||--o{ PRICE_OBSERVATIONS : produced
     USERS ||--o{ WATCHLIST_ITEMS : saves
     PRODUCTS ||--o{ WATCHLIST_ITEMS : "tracked in"
-    WATCHLIST_ITEMS ||--o{ ALERT_RULES : configures
+    WATCHLIST_ITEMS ||--o| ALERT_RULES : configures
     ALERT_RULES ||--o{ NOTIFICATION_EVENTS : triggers
     PRICE_OBSERVATIONS ||--o{ NOTIFICATION_EVENTS : "caused by"
     USERS ||--o{ DEVICE_TOKENS : "registers (later)"
@@ -122,19 +122,25 @@ erDiagram
         bigint id PK
         text name
         text brand
-        text gtin "UPC barcode"
+        text gtin UK "UPC barcode"
+        text size
         text category
+        text image_url
+        timestamptz created_at
     }
     RETAILERS {
         int id PK
-        text name
+        text name UK
         text website
     }
     STORES {
         int id PK
         int retailer_id FK
-        text external_location_id
+        text external_location_id "Kroger locationId"
         text name
+        text address_line1
+        text city
+        text state
         text postal_code
     }
     LISTINGS {
@@ -142,9 +148,10 @@ erDiagram
         bigint product_id FK
         int retailer_id FK
         int store_id FK "null if online only"
-        text external_product_id
+        text external_product_id "Kroger productId"
         text url
-        timestamptz last_checked_at
+        timestamptz last_checked_at "null = never checked"
+        timestamptz created_at
     }
     PRICE_OBSERVATIONS {
         bigint id PK
@@ -158,31 +165,37 @@ erDiagram
         bigint id PK
         timestamptz started_at
         timestamptz finished_at
+        text status "running / succeeded / failed"
         int listings_checked
         int failures
     }
     USERS {
         uuid id PK
-        text cognito_sub "Google login ID"
+        text cognito_sub UK "Google login ID"
         text email
+        timestamptz created_at
     }
     WATCHLIST_ITEMS {
         bigint id PK
         uuid user_id FK
         bigint product_id FK
-        bool active
+        bool active "false = removed"
+        timestamptz created_at
     }
     ALERT_RULES {
         bigint id PK
-        bigint watchlist_item_id FK
+        bigint watchlist_item_id FK, UK "one alert per item"
         numeric target_price
         bool enabled
+        timestamptz created_at
     }
     NOTIFICATION_EVENTS {
         bigint id PK
         bigint alert_rule_id FK
         bigint triggering_observation_id FK
         text status "pending / sent / failed"
+        text error_message
+        timestamptz created_at
         timestamptz sent_at
     }
     DEVICE_TOKENS {
@@ -214,7 +227,7 @@ erDiagram
 | Listing → Price observations | One to many | Cheddar at Orem Smith's: $9.99 Monday, $9.99 Tuesday, **$8.49 Wednesday** |
 | Ingestion run → Price observations | One to many | The 6:00 AM run saved 40 prices |
 | Users ↔ Products (through watchlist items) | Many to many | Bob watches cheddar and eggs, and many users can watch cheddar |
-| Watchlist item → Alert rules | One to many | "Email me when cheddar is under **$9.00**" |
+| Watchlist item → Alert rule | One to one (optional) | "Email me when cheddar is under **$9.00**". Setting a new target replaces the old one |
 | Alert rule → Notification events | One to many | One email for each price drop that meets the rule |
 | Price observation → Notification events | One to many | The **$8.49** price is the one that triggered Bob's email |
 
