@@ -1,0 +1,267 @@
+from decimal import Decimal
+
+# ==========================================
+# GET /watchlist Tests
+# ==========================================
+
+def test_watchlist_is_empty(client,fake_kroger,store_ids):
+    # no items in watchlist
+    response = client.get("/watchlist")
+
+    # assert watchlist is empty
+    assert response.status_code == 200
+    assert response.json() == []
+
+def test_watchlist_has_items(client,fake_kroger,store_ids):
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    
+    # add item to watchlist
+    post = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert post.status_code == 201
+    added = post.json()
+    
+    # get watchlist
+    response = client.get("/watchlist")
+    assert response.status_code == 200
+    items = response.json()
+    assert len(items) == 1
+    item = items[0]
+    
+    # look in conftest.py get_product() for product details
+    assert item["name"] == "Test Cheddar"
+    assert item["best_price"] == "4.99"
+    assert item["product_id"] == added["product_id"]
+    assert item["last_checked_at"] is not None
+  
+
+def test_users_only_see_their_own_watchlist(client, fake_kroger, store_ids, login_as):
+    # Arrange: the dev user adds a product
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+
+    # Act: switch to Bob and look at his watchlist
+    login_as("bob")
+    response = client.get("/watchlist")
+
+    # Assert: Bob doesn't see the dev user's product
+    assert response.status_code == 200
+    assert response.json() == []
+
+# ==========================================
+# POST /watchlist Tests
+# ==========================================
+
+def test_return_item_with_price(client,fake_kroger,store_ids,conn):
+    # insert product into watchlist
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+    item = response.json()
+
+    # get the city from the product we put in our watchlist
+    city = conn.execute(
+        "SELECT city FROM stores WHERE external_location_id = %s", (store_ids[0],)
+        ).fetchone()["city"]
+
+    # assert new watchlist item has a best_price, best_store and last_checked_at
+    assert item["best_price"] == "4.99"
+    assert item["best_store"] == city
+    assert item["last_checked_at"] is not None
+
+def test_cheapest_store_returns_best_price(client,fake_kroger,store_ids,conn):
+    # set different prices for a product at different stores
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    fake_kroger.prices[store_ids[1]] = Decimal("3.99")
+    fake_kroger.prices[store_ids[2]] = Decimal("5.99")
+
+    # insert product with cheapest price into watchlist
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+    item = response.json()
+
+    # get store 1 city since that one has the cheapest price
+    city = conn.execute(
+        "SELECT city FROM stores WHERE external_location_id = %s", (store_ids[1],)
+        ).fetchone()["city"]
+
+    # assert new watchlist item has a best_price, best_store and last_checked_at
+    assert item["best_price"] == "3.99"
+    assert item["best_store"] == city
+    assert item["last_checked_at"] is not None
+
+def test_product_no_store_carries_returns_404(client):
+    #leave fake_kroger.prices empty
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 404
+
+def test_adding_item_twice_to_watchlist_no_duplicates(client,fake_kroger,store_ids):
+    # insert product (0001) at store 0 into watchlist
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+    item = response.json()
+    first_id = item["product_id"]
+
+    # try to insert the same product again
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+
+    # insert different product (0002) at store 0 into watchlist
+    response = client.post("/watchlist", json={"kroger_product_id": "0002"})
+    assert response.status_code == 201
+    item = response.json()
+    second_id = item["product_id"]
+
+    # make sure that watchlist length doesn't have duplicates and is correct product ids
+    response = client.get("/watchlist")
+    assert response.status_code == 200
+    watchlist = response.json()
+    assert len(watchlist) == 2
+    assert {item["product_id"] for item in watchlist} == {first_id, second_id}
+
+def test_readd_tracked_item_no_extra_calls(client,fake_kroger,store_ids):
+    # insert product into watchlist at every store, 1 call to lookup product, 3 more calls to get prices of other stores
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    fake_kroger.prices[store_ids[1]] = Decimal("3.00")
+    fake_kroger.prices[store_ids[2]] = Decimal("4.00")
+    fake_kroger.prices[store_ids[3]] = Decimal("5.99")
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+
+    # assert that made 4 API calls
+    assert len(fake_kroger.calls) == 4
+
+    # clear the calls 
+    fake_kroger.calls.clear()
+
+    # re-add item, this will be 1 call to lookup the product (starts at store 0), we don't have to fetch prices again
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+    assert fake_kroger.calls == [("0001",store_ids[0])]
+
+def test_krogererror_at_one_store_still_adds_item(client,fake_kroger,store_ids,conn):
+    # insert prices into all the stores
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    fake_kroger.prices[store_ids[1]] = Decimal("3.00")
+    fake_kroger.prices[store_ids[2]] = Decimal("4.00")
+    fake_kroger.prices[store_ids[3]] = Decimal("5.99")
+
+    # put one store in fail_at
+    fake_kroger.fail_at.add(store_ids[1])
+
+    # insert item into watchlist, we will still get a price from other stores
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+
+    # check that there is one row in ingestion_runs that show 1 failure
+    runs = conn.execute(
+        """
+        SELECT status, listings_checked, failures FROM ingestion_runs
+        """
+    ).fetchall()
+    assert len(runs)==1
+    run = runs[0]
+    assert run["failures"] == 1
+    assert run["listings_checked"] == 3
+    assert run["status"] == "succeeded"
+
+    # check that the best price is $4 since store 1 run failed
+    assert response.json()["best_price"] == "4.00"
+
+
+# ==========================================
+# DELETE /watchlist Tests
+# ==========================================
+
+def test_delete_hides_item(client, fake_kroger,store_ids):
+    # insert product into watchlist, grab product_id
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+    product_id = response.json()["product_id"]
+
+    # delete watchlist item identified by product_id
+    response = client.delete(f"/watchlist/{product_id}")
+    assert response.status_code == 204
+
+    # make sure watchlist is now empty
+    response = client.get("/watchlist")
+    assert response.status_code == 200
+    watchlist = response.json()
+    assert watchlist == []
+
+def test_removing_item_from_watchlist_twice_returns_404(client,fake_kroger,store_ids):
+    # insert product into watchlist, grab product_id
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+    product_id = response.json()["product_id"]
+
+    # delete watchlist item identified by product_id
+    response = client.delete(f"/watchlist/{product_id}")
+    assert response.status_code == 204
+
+    # try to delete the same item again, get error
+    response = client.delete(f"/watchlist/{product_id}")
+    assert response.status_code == 404
+
+def test_removing_product_not_on_watchlist_returns_404(client):
+    # try to delete the product not on watchlist, get error
+    response = client.delete("/watchlist/99999")
+    assert response.status_code == 404
+
+def test_readding_after_removing_reactivates_same_row(client,fake_kroger,store_ids,conn):
+    # insert product into watchlist, grab product_id
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+    product_id = response.json()["product_id"]
+
+    # delete watchlist item identified by product_id
+    response = client.delete(f"/watchlist/{product_id}")
+    assert response.status_code == 204
+
+    # re-add product
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+
+    # check that watchlist_items still only has 1 row and active == True
+    rows = conn.execute(
+        """
+        SELECT active
+        FROM watchlist_items
+        """
+    ).fetchall()
+    assert len(rows)==1
+    assert rows[0]["active"] == True
+
+def test_users_only_remove_their_own_items(client,fake_kroger,store_ids,login_as,conn):
+    # login as Bob, add a product to watchlist
+    bob = login_as("bob")
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+    product_id = response.json()["product_id"]
+    
+    # switch to Alice
+    login_as("alice")
+    response = client.get("/watchlist")
+    
+    # Make sure Alice can't see Bob's watchlist
+    assert response.status_code == 200
+    assert response.json() == []
+
+    # Alice tries to delete item from Bob's watchlist
+    response = client.delete(f"/watchlist/{product_id}")
+    assert response.status_code == 404
+
+    # Use conn with Bob's id to check and make sure Bob's watchlist is still intact
+    row = conn.execute(
+    "SELECT active FROM watchlist_items WHERE user_id = %s AND product_id = %s",
+    (bob["id"], product_id),
+    ).fetchone()
+    assert row["active"] is True
+
+    
+    
