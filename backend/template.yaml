@@ -1,5 +1,247 @@
-# AWS SAM template for Tagvello. To be filled in on Nov 30 – Dec 1:
-# RDS, the API Lambda behind API Gateway, and the EventBridge worker Lambda.
+# AWS SAM template for Tagvello.
+#
+# Everything Tagvello runs on in AWS, in one file:
+#   - PostgreSQL on RDS (one small instance, publicly reachable over SSL; see "No NAT gateway" below)
+#   - Cognito user pool with Google sign-in
+#   - The API: FastAPI on Lambda, behind an HTTP API that checks Cognito tokens
+#   - The worker: a Lambda that EventBridge Scheduler runs every morning to record prices
+#   - An SES email identity for price-drop alerts
+#
+# Deploy from backend/ with:  .\deploy.ps1   (reads the secrets from the repo-root .env)
+#
+# No NAT gateway: Lambdas inside a VPC need a NAT gateway (~$32/month) to reach the Kroger API.
+# Instead the Lambdas run outside the VPC and connect to RDS over the internet. The database
+# requires SSL (sslmode=require) and a long random password.
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: Tagvello backend
+Description: Tagvello - smart shopping and price tracking
+
+Parameters:
+  DbPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    AllowedPattern: "^[A-Za-z0-9]+$"
+    ConstraintDescription: Letters and numbers only (it goes inside a connection URL), at least 16 characters.
+  KrogerClientId:
+    Type: String
+  KrogerClientSecret:
+    Type: String
+    NoEcho: true
+  GoogleClientId:
+    Type: String
+  GoogleClientSecret:
+    Type: String
+    NoEcho: true
+  CognitoDomainPrefix:
+    Type: String
+    Description: Becomes https://<prefix>.auth.<region>.amazoncognito.com. Must be unique across AWS; can't contain "aws", "amazon" or "cognito".
+  AlertEmail:
+    Type: String
+    Description: Address that sends (and, while SES is in sandbox mode, receives) price-drop emails.
+  WebOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: Where the website runs. Change to the CloudFront URL once the site is hosted.
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [x86_64]
+    CodeUri: .
+    MemorySize: 512
+    Environment:
+      Variables:
+        DATABASE_URL: !Sub "postgresql://tagvello:${DbPassword}@${Database.Endpoint.Address}:5432/tagvello?sslmode=require"
+        KROGER_CLIENT_ID: !Ref KrogerClientId
+        KROGER_CLIENT_SECRET: !Ref KrogerClientSecret
+        ALERT_EMAIL: !Ref AlertEmail
+        WEB_ORIGIN: !Ref WebOrigin
+
+Resources:
+  # --- Database ---------------------------------------------------------------
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Tagvello Postgres. Open on 5432 because Lambda has no fixed IP; SSL and the password protect it.
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          CidrIp: 0.0.0.0/0
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot          # deleting the stack keeps a final copy of the data
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: "17.6"
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: tagvello
+      MasterUsername: tagvello
+      MasterUserPassword: !Ref DbPassword
+      PubliclyAccessible: true
+      MultiAZ: false
+      BackupRetentionPeriod: 1
+      VPCSecurityGroups: [!GetAtt DatabaseSecurityGroup.GroupId]
+
+  # --- Sign-in (Cognito + Google) ----------------------------------------------
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: tagvello-users
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Ref CognitoDomainPrefix
+
+  GoogleIdentityProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Properties:
+      UserPoolId: !Ref UserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleClientId
+        client_secret: !Ref GoogleClientSecret
+        authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: GoogleIdentityProvider
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: tagvello-web
+      GenerateSecret: false                      # a browser app can't keep a secret; it uses PKCE
+      SupportedIdentityProviders: [Google]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      CallbackURLs: [!Sub "${WebOrigin}/"]
+      LogoutURLs: [!Sub "${WebOrigin}/"]
+
+  # --- API ----------------------------------------------------------------------
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref WebOrigin]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, DELETE, OPTIONS]
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          # API Gateway checks the token's signature, expiry, issuer and audience
+          # before the request ever reaches Lambda. app/auth.py reads the verified claims.
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+              audience: [!Ref UserPoolClient]
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.lambda_api.handler
+      Timeout: 29                                # API Gateway gives up at 30 seconds
+      Environment:
+        Variables:
+          AUTH_MODE: cognito
+      Events:
+        SignedIn:                                # watchlist and alerts: need a Google sign-in
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: ANY
+        Products:                                # search, prices and history are public
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /products/{proxy+}
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        Docs:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /docs
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        OpenApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /openapi.json
+            Method: GET
+            Auth:
+              Authorizer: NONE
+
+  # --- Background worker --------------------------------------------------------
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: worker.ingest.lambda_handler
+      Timeout: 600
+      Policies:
+        - SESCrudPolicy:
+            IdentityName: !Ref AlertEmail
+      Events:
+        DailyPriceCheck:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 6 * * ? *)
+            ScheduleExpressionTimezone: America/Denver   # 6:00 AM Utah time
+
+  # --- Email ----------------------------------------------------------------------
+
+  AlertEmailIdentity:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref AlertEmail     # SES emails this address a link to verify it
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  DatabaseHost:
+    Value: !GetAtt Database.Endpoint.Address
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  CognitoDomain:
+    Value: !Sub "https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com"
+  GoogleRedirectUri:
+    Description: Must be listed under "Authorized redirect URIs" in the Google OAuth client
+    Value: !Sub "https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com/oauth2/idpresponse"
+  WorkerFunctionName:
+    Value: !Ref WorkerFunction

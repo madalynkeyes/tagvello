@@ -61,5 +61,12 @@ def main():
         print(f"Run {run_id}: {checked} prices saved, {failures} failures")
 
 
+def lambda_handler(event, context):
+    """AWS entry point (template.yaml: Handler worker.ingest.lambda_handler).
+    EventBridge Scheduler calls this every morning. Output goes to CloudWatch Logs."""
+    main()
+    return {"status": "done"}
+
+
 if __name__ == "__main__":
     main()

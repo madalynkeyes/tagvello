@@ -1,0 +1,14 @@
+# SAM CLI settings. Secrets are NOT stored here: deploy.ps1 passes them from .env.
+version = 0.1
+
+[default.global.parameters]
+stack_name = "tagvello"
+region = "us-west-2"
+
+[default.build.parameters]
+use_container = true          # builds in Docker so psycopg gets Linux binaries
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true

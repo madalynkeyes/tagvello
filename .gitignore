@@ -31,3 +31,7 @@ web-build/
 
 # Local logs
 logs/
+
+# AWS SAM build output
+.aws-sam/
+*.dump
