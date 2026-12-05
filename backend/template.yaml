@@ -28,6 +28,14 @@ Parameters:
   KrogerClientSecret:
     Type: String
     NoEcho: true
+  GoogleClientId:
+    Type: String
+  GoogleClientSecret:
+    Type: String
+    NoEcho: true
+  CognitoDomainPrefix:
+    Type: String
+    Description: The sign-in page becomes https://<prefix>.auth.<region>.amazoncognito.com
   AlertEmail:
     Type: String
     Description: Address that sends (and, while SES is in sandbox mode, receives) price-drop emails.
