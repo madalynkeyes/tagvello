@@ -69,7 +69,7 @@ Resources:
     UpdateReplacePolicy: Snapshot
     Properties:
       Engine: postgres
-      EngineVersion: "17.6"
+      EngineVersion: "17.12"
       DBInstanceClass: db.t4g.micro
       AllocatedStorage: "20"
       StorageType: gp3
