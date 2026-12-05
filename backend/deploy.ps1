@@ -9,7 +9,7 @@ $cfg = @{}
 foreach ($line in Get-Content ..\.env) {
     if ($line -match '^\s*([A-Z_]+)\s*=\s*(.*)$') { $cfg[$Matches[1]] = $Matches[2].Trim() }
 }
-foreach ($key in "DB_PASSWORD","KROGER_CLIENT_ID","KROGER_CLIENT_SECRET","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","COGNITO_DOMAIN_PREFIX","ALERT_EMAIL") {
+foreach ($key in "DB_PASSWORD","KROGER_CLIENT_ID","KROGER_CLIENT_SECRET","ALERT_EMAIL") {
     if (-not $cfg[$key]) { throw "$key is missing from .env" }
 }
 
@@ -20,7 +20,4 @@ sam deploy --parameter-overrides `
     "DbPassword=$($cfg.DB_PASSWORD)" `
     "KrogerClientId=$($cfg.KROGER_CLIENT_ID)" `
     "KrogerClientSecret=$($cfg.KROGER_CLIENT_SECRET)" `
-    "GoogleClientId=$($cfg.GOOGLE_CLIENT_ID)" `
-    "GoogleClientSecret=$($cfg.GOOGLE_CLIENT_SECRET)" `
-    "CognitoDomainPrefix=$($cfg.COGNITO_DOMAIN_PREFIX)" `
     "AlertEmail=$($cfg.ALERT_EMAIL)"

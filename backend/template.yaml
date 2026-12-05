@@ -2,10 +2,10 @@
 #
 # Everything Tagvello runs on in AWS, in one file:
 #   - PostgreSQL on RDS (one small instance, publicly reachable over SSL; see "No NAT gateway" below)
-#   - Cognito user pool with Google sign-in
-#   - The API: FastAPI on Lambda, behind an HTTP API that checks Cognito tokens
+#   - The API: FastAPI on Lambda, behind an HTTP API
 #   - The worker: a Lambda that EventBridge Scheduler runs every morning to record prices
 #   - An SES email identity for price-drop alerts
+#   - (TODO, Madalyn) Google sign-in: a Cognito user pool, and an authorizer that checks tokens
 #
 # Deploy from backend/ with:  .\deploy.ps1   (reads the secrets from the repo-root .env)
 #
@@ -28,14 +28,6 @@ Parameters:
   KrogerClientSecret:
     Type: String
     NoEcho: true
-  GoogleClientId:
-    Type: String
-  GoogleClientSecret:
-    Type: String
-    NoEcho: true
-  CognitoDomainPrefix:
-    Type: String
-    Description: Becomes https://<prefix>.auth.<region>.amazoncognito.com. Must be unique across AWS; can't contain "aws", "amazon" or "cognito".
   AlertEmail:
     Type: String
     Description: Address that sends (and, while SES is in sandbox mode, receives) price-drop emails.
@@ -91,51 +83,7 @@ Resources:
       VPCSecurityGroups: [!GetAtt DatabaseSecurityGroup.GroupId]
 
   # --- Sign-in (Cognito + Google) ----------------------------------------------
-
-  UserPool:
-    Type: AWS::Cognito::UserPool
-    Properties:
-      UserPoolName: tagvello-users
-      UsernameAttributes: [email]
-      AutoVerifiedAttributes: [email]
-      Schema:
-        - Name: email
-          AttributeDataType: String
-          Required: true
-          Mutable: true
-
-  UserPoolDomain:
-    Type: AWS::Cognito::UserPoolDomain
-    Properties:
-      UserPoolId: !Ref UserPool
-      Domain: !Ref CognitoDomainPrefix
-
-  GoogleIdentityProvider:
-    Type: AWS::Cognito::UserPoolIdentityProvider
-    Properties:
-      UserPoolId: !Ref UserPool
-      ProviderName: Google
-      ProviderType: Google
-      ProviderDetails:
-        client_id: !Ref GoogleClientId
-        client_secret: !Ref GoogleClientSecret
-        authorize_scopes: openid email profile
-      AttributeMapping:
-        email: email
-
-  UserPoolClient:
-    Type: AWS::Cognito::UserPoolClient
-    DependsOn: GoogleIdentityProvider
-    Properties:
-      UserPoolId: !Ref UserPool
-      ClientName: tagvello-web
-      GenerateSecret: false                      # a browser app can't keep a secret; it uses PKCE
-      SupportedIdentityProviders: [Google]
-      AllowedOAuthFlowsUserPoolClient: true
-      AllowedOAuthFlows: [code]
-      AllowedOAuthScopes: [openid, email, profile]
-      CallbackURLs: [!Sub "${WebOrigin}/"]
-      LogoutURLs: [!Sub "${WebOrigin}/"]
+  # TODO (Madalyn): Google sign-in goes here. We'll build it together, step by step.
 
   # --- API ----------------------------------------------------------------------
 
@@ -146,64 +94,20 @@ Resources:
         AllowOrigins: [!Ref WebOrigin]
         AllowHeaders: [authorization, content-type]
         AllowMethods: [GET, POST, DELETE, OPTIONS]
-      Auth:
-        DefaultAuthorizer: CognitoJwt
-        Authorizers:
-          # API Gateway checks the token's signature, expiry, issuer and audience
-          # before the request ever reaches Lambda. app/auth.py reads the verified claims.
-          CognitoJwt:
-            IdentitySource: $request.header.Authorization
-            JwtConfiguration:
-              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
-              audience: [!Ref UserPoolClient]
+      # TODO (Madalyn): add the authorizer that checks sign-in tokens here.
 
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
       Handler: app.lambda_api.handler
       Timeout: 29                                # API Gateway gives up at 30 seconds
-      Environment:
-        Variables:
-          AUTH_MODE: cognito
       Events:
-        SignedIn:                                # watchlist and alerts: need a Google sign-in
+        AllRoutes:                               # every path goes to FastAPI
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
             Path: /{proxy+}
             Method: ANY
-        Products:                                # search, prices and history are public
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref HttpApi
-            Path: /products/{proxy+}
-            Method: GET
-            Auth:
-              Authorizer: NONE
-        Health:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref HttpApi
-            Path: /health
-            Method: GET
-            Auth:
-              Authorizer: NONE
-        Docs:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref HttpApi
-            Path: /docs
-            Method: GET
-            Auth:
-              Authorizer: NONE
-        OpenApi:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref HttpApi
-            Path: /openapi.json
-            Method: GET
-            Auth:
-              Authorizer: NONE
 
   # --- Background worker --------------------------------------------------------
 
@@ -234,14 +138,5 @@ Outputs:
     Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   DatabaseHost:
     Value: !GetAtt Database.Endpoint.Address
-  UserPoolId:
-    Value: !Ref UserPool
-  UserPoolClientId:
-    Value: !Ref UserPoolClient
-  CognitoDomain:
-    Value: !Sub "https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com"
-  GoogleRedirectUri:
-    Description: Must be listed under "Authorized redirect URIs" in the Google OAuth client
-    Value: !Sub "https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com/oauth2/idpresponse"
   WorkerFunctionName:
     Value: !Ref WorkerFunction
