@@ -3,3 +3,4 @@ python-dotenv>=1.0
 psycopg[binary]>=3.2
 fastapi>=0.115
 mangum>=0.19
+boto3>=1.35
