@@ -91,7 +91,46 @@ Resources:
       VPCSecurityGroups: [!GetAtt DatabaseSecurityGroup.GroupId]
 
   # --- Sign-in (Cognito + Google) ----------------------------------------------
-  # TODO (Madalyn): Google sign-in goes here. We'll build it together, step by step.
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: tagvello-users
+      UsernameAttributes: [email]      # people are identified by their email
+      AutoVerifiedAttributes: [email]
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Ref CognitoDomainPrefix
+
+  GoogleIdentityProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Properties:
+      UserPoolId: !Ref UserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleClientId
+        client_secret: !Ref GoogleClientSecret
+        authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email                     # copy Google's emails into Cognito's emails
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: GoogleIdentityProvider  # Google must exist before the client can offer it
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: tagvello-web
+      GenerateSecret: false     #anyone can read website's code in their browser, so browser can't keep a secret
+      SupportedIdentityProviders: [Google]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      CallbackURLs: [!Sub "${WebOrigin}/"]
+      LogoutURLs: [!Sub "${WebOrigin}/"]
 
   # --- API ----------------------------------------------------------------------
 
@@ -102,7 +141,14 @@ Resources:
         AllowOrigins: [!Ref WebOrigin]
         AllowHeaders: [authorization, content-type]
         AllowMethods: [GET, POST, DELETE, OPTIONS]
-      # TODO (Madalyn): add the authorizer that checks sign-in tokens here.
+      Auth:
+        DefaultAuthorizer: CognitoJwt              # every route needs a token unless it says otherwise
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization   # where to find the token
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+              audience: [!Ref UserPoolClient]
 
   ApiFunction:
     Type: AWS::Serverless::Function
@@ -110,12 +156,44 @@ Resources:
       Handler: app.lambda_api.handler
       Timeout: 29                                # API Gateway gives up at 30 seconds
       Events:
-        AllRoutes:                               # every path goes to FastAPI
+        AllRoutes:                               # everything else: needs a sign-in token
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
             Path: /{proxy+}
             Method: ANY
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /health
+            Method: GET
+            Auth: 
+              Authorizer: NONE                 # no token needed
+        Products:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /products/{proxy+}
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        Docs:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /docs
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        OpenApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /openapi.json
+            Method: GET
+            Auth:
+              Authorizer: NONE
 
   # --- Background worker --------------------------------------------------------
 
@@ -148,3 +226,7 @@ Outputs:
     Value: !GetAtt Database.Endpoint.Address
   WorkerFunctionName:
     Value: !Ref WorkerFunction
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  SignInPage:
+    Value: !Sub "https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com"
