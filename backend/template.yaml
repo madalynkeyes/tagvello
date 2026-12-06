@@ -154,6 +154,9 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: app.lambda_api.handler
+      Environment:
+        Variables:
+          AUTH_MODE: cognito
       Timeout: 29                                # API Gateway gives up at 30 seconds
       Events:
         AllRoutes:                               # everything else: needs a sign-in token
