@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 
 from app.kroger import KrogerClient
 from app.pricing import finish_run, record_price, start_run
+from app.alerting import create_alert_events, send_pending_alerts
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -59,6 +60,12 @@ def main():
         finish_run(conn, run_id, checked, failures)
         conn.commit()
         print(f"Run {run_id}: {checked} prices saved, {failures} failures")
+
+        # 6: alerts: find who to email, save those rows, then send
+        new_alerts = create_alert_events(conn, run_id)
+        conn.commit()
+        sent, failed = send_pending_alerts(conn)
+        print(f"Alerts: {len(new_alerts)} new, {sent} sent, {failed} failed")
 
 
 def lambda_handler(event, context):

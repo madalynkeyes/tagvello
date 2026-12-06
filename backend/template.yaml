@@ -203,14 +203,14 @@ Resources:
   WorkerFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Handler: worker.ingest.lambda_handler
+      Handler: worker.ingest.lambda_handler   # runs this Python function in backend\worker\ingest.py lambda_handler
       Timeout: 600
       Policies:
-        - SESCrudPolicy:
+        - SESCrudPolicy:      # allowed to send email for alerts
             IdentityName: !Ref AlertEmail
       Events:
         DailyPriceCheck:
-          Type: ScheduleV2
+          Type: ScheduleV2   # EventBridge Scheduler
           Properties:
             ScheduleExpression: cron(0 6 * * ? *)
             ScheduleExpressionTimezone: America/Denver   # 6:00 AM Utah time
