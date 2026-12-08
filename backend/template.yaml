@@ -165,6 +165,14 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /{proxy+}
             Method: ANY
+        Preflight:                               # the browser's CORS check carries no token, so let it through
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
         Health:
           Type: HttpApi
           Properties:

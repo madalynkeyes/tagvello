@@ -7,6 +7,7 @@ Run locally from backend/ (with the venv active and Docker running):
 Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 """
 
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -24,10 +25,11 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# Lets the React site (Vite runs on port 5173) call this API from the browser.
+# Lets the React site call this API from the browser: local Vite (port 5173) plus
+# WEB_ORIGIN, which template.yaml sets (the CloudFront URL once the site is hosted).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=sorted({"http://localhost:5173", os.environ.get("WEB_ORIGIN", "http://localhost:5173")}),
     allow_methods=["*"],
     allow_headers=["*"],
 )
