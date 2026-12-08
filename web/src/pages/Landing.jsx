@@ -385,7 +385,7 @@ export default function Landing() {
       <section id="built" className="band wrap" aria-labelledby="built-title">
         <div className="band-head">
           <h2 id="built-title">Real prices, from the store to your inbox.</h2>
-          <p>A final project for BYU C S 452, Database Modeling Concepts. Every number on a product page is computed in SQL from recorded prices.</p>
+          <p>A final project for BYU CS 452, Database Modeling Concepts. Every number on a product page is computed in SQL from recorded prices.</p>
         </div>
         <div className="flow" role="list">
           {[
@@ -420,7 +420,7 @@ export default function Landing() {
 
       <footer className="site-footer wrap">
         <Logo />
-        <p>Built by Madalyn Keyes for BYU C S 452. <a href="https://github.com/madalynkeyes/tagvello">Source on GitHub</a></p>
+        <p>Built by Madalyn Keyes for BYU CS 452. <a href="https://github.com/madalynkeyes/tagvello">Source on GitHub</a></p>
         <p className="site-footer-note">Prices and product photos come from the Kroger Public API. Tagvello isn't affiliated with Kroger or Smith's.</p>
       </footer>
     </div>

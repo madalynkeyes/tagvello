@@ -56,7 +56,7 @@ Globals:
         KROGER_CLIENT_ID: !Ref KrogerClientId
         KROGER_CLIENT_SECRET: !Ref KrogerClientSecret
         ALERT_EMAIL: !Ref AlertEmail
-        WEB_ORIGIN: !Ref WebOrigin
+        WEB_ORIGIN: !Sub "https://${WebDistribution.DomainName}"
 
 Resources:
   # --- Database ---------------------------------------------------------------
@@ -129,8 +129,12 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email, profile]
-      CallbackURLs: [!Sub "${WebOrigin}/"]
-      LogoutURLs: [!Sub "${WebOrigin}/"]
+      CallbackURLs: 
+        - !Sub "${WebOrigin}/"
+        - !Sub "https://${WebDistribution.DomainName}/"
+      LogoutURLs: 
+        - !Sub "${WebOrigin}/"
+        - !Sub "https://${WebDistribution.DomainName}/"
 
   # --- API ----------------------------------------------------------------------
 
@@ -138,7 +142,9 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        AllowOrigins: [!Ref WebOrigin]
+        AllowOrigins:
+          - !Ref WebOrigin
+          - !Sub "https://${WebDistribution.DomainName}"
         AllowHeaders: [authorization, content-type]
         AllowMethods: [GET, POST, DELETE, OPTIONS]
       Auth:
@@ -206,6 +212,62 @@ Resources:
             Auth:
               Authorizer: NONE
 
+  # --- Web  ---------------------------------------------------------------------
+  WebBucket:
+    Type: AWS::S3::Bucket
+
+
+  WebOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig: 
+        Name: tagvello-web
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+
+  WebDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig: 
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: WebBucketOrigin
+            DomainName: !GetAtt WebBucket.RegionalDomainName
+            S3OriginConfig: {}
+            OriginAccessControlId: !GetAtt WebOriginAccessControl.Id
+        DefaultCacheBehavior:
+          TargetOriginId: WebBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+
+
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "${WebBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${WebDistribution}"
+
+
   # --- Background worker --------------------------------------------------------
 
   WorkerFunction:
@@ -241,3 +303,5 @@ Outputs:
     Value: !Ref UserPoolClient
   SignInPage:
     Value: !Sub "https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com"
+  WebUrl:
+    Value: !Sub "https://${WebDistribution.DomainName}/"
