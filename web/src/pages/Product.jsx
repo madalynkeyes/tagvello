@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
-import Photo from "../components/Photo";
+import Gallery from "../components/Gallery";
 import PriceLine from "../components/PriceLine";
 import { ArrowLeft, CheckIcon, TrashIcon } from "../components/Icons";
 import { api } from "../lib/api";
@@ -210,7 +210,7 @@ export default function Product() {
 
       <div className="pdp-top">
         <section className="pdp-media" style={{ "--photo-bg": tintFor(productId) }} aria-label="Product photo">
-          <Photo src={item?.image_url} alt={item?.name || ""} tint={tintFor(productId)} className="pdp-photo" iconSize={72} />
+          <Gallery src={item?.image_url} alt={item?.name || "Product"} tint={tintFor(productId)} />
           {verdict && (
             <span className={`pill pill-${verdict.kind} pdp-badge`}>
               {verdict.kind === "good" && <span className="pill-dot" />}
@@ -249,9 +249,11 @@ export default function Product() {
                   className="store-pill"
                   onClick={() => setFocus(s.store_id)}
                 >
-                  <span>{s.city}</span>
-                  <span className="num">{money(s.price)}</span>
-                  {i === 0 && <span className="store-pill-best">Lowest</span>}
+                  <span className="store-pill-city">{s.city}</span>
+                  <span className="store-pill-price">
+                    <span className="num">{money(s.price)}</span>
+                    {i === 0 && <span className="store-pill-best">Lowest</span>}
+                  </span>
                 </button>
               ))}
             </div>

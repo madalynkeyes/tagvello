@@ -30,17 +30,19 @@
   position: sticky;
   top: 8px;
   z-index: 30;
-  max-width: 1320px;
+  width: calc(100% - 48px);
+  max-width: 1272px;
   margin: 0 auto 8px;
   border-radius: 999px;
-  background: rgba(231, 234, 240, 0.82);
+  background: rgba(240, 242, 246, 0.86);
+  box-shadow: 0 12px 30px -22px rgba(29, 34, 50, 0.45);
   backdrop-filter: saturate(1.5) blur(14px);
   -webkit-backdrop-filter: saturate(1.5) blur(14px);
-  height: 72px;
+  height: 68px;
   display: flex;
   align-items: center;
   gap: 28px;
-  padding: 0 12px;
+  padding: 0 12px 0 20px;
 }
 
 .app-nav {
@@ -807,17 +809,70 @@
 .pdp-media {
   position: relative;
   min-height: 0;
-  height: clamp(340px, calc(100vh - 230px), 560px);
+  height: 100%;
+  max-height: calc(100vh - 210px);
+  min-height: 420px;
   border-radius: 32px;
   background: var(--photo-bg, var(--white));
   overflow: hidden;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+}
+
+.gallery {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 56px 16px 16px;
+  gap: 12px;
+}
+
+.gallery .pdp-photo {
+  flex: 1;
+  min-height: 0;
+}
+
+.gallery-strip {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.gallery-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 76px;
+  padding: 6px 6px 5px;
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--ink-2);
+  transition: border-color 200ms ease, background-color 200ms ease;
+}
+
+.gallery-thumb img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.gallery-thumb:hover {
+  background: #fff;
+}
+
+.gallery-thumb.is-on {
+  border-color: var(--ink);
+  background: #fff;
 }
 
 .pdp-photo {
   width: 100%;
-  height: 100%;
   background: transparent;
 }
 
@@ -837,7 +892,7 @@
 .pdp-target-chip {
   position: absolute;
   right: 20px;
-  bottom: 20px;
+  top: 20px;
   display: flex;
   flex-direction: column;
   padding: 12px 16px;
@@ -912,26 +967,37 @@
 }
 
 .store-pills {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 8px;
 }
 
 .store-pill {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  min-width: 92px;
-  padding: 7px 12px;
+  min-width: 0;
+  padding: 8px 12px;
   border: 1.5px solid var(--line);
   border-radius: 14px;
   background: var(--white);
   font-size: 13px;
   color: var(--stone);
+  text-align: left;
   cursor: pointer;
-  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+  transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease;
+}
+
+.store-pill-city {
+  white-space: nowrap;
+}
+
+.store-pill-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
 }
 
 .store-pill .num {
@@ -955,10 +1021,7 @@
 }
 
 .store-pill-best {
-  position: absolute;
-  top: -9px;
-  right: 10px;
-  padding: 1px 8px;
+  padding: 1px 7px;
   border-radius: 999px;
   background: var(--accent);
   color: #fff;
@@ -1185,7 +1248,13 @@
     align-items: start;
   }
   .pdp-media {
-    height: 360px;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .gallery .pdp-photo {
+    flex: none;
+    height: 280px;
   }
 }
 
@@ -1193,7 +1262,7 @@
   .app-header {
     flex-wrap: wrap;
     height: auto;
-    padding: 10px 8px 12px;
+    padding: 10px 12px 12px;
     gap: 12px;
     border-radius: 28px;
   }
@@ -1218,8 +1287,9 @@
   .app-header {
     flex-wrap: wrap;
     height: auto;
-    padding: 10px 8px 12px;
+    padding: 10px 12px 12px;
     gap: 12px;
+    width: calc(100% - 16px);
   }
   .app-nav {
     order: 3;
