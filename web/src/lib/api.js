@@ -1,0 +1,74 @@
+import { getSession, signIn } from "./auth";
+import {
+  sampleAlerts,
+  sampleHistory,
+  sampleSearch,
+  sampleStats,
+  sampleStorePrices,
+  sampleWatchlist,
+} from "./sample";
+
+const API = import.meta.env.VITE_API_URL?.replace(/\/$/, "");
+export const apiConfigured = Boolean(API);
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request(path, { method = "GET", body, auth = true } = {}) {
+  if (!API) throw new ApiError("The API address isn't set. Add VITE_API_URL to web/.env.local.", 0);
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  const session = auth ? getSession() : null;
+  if (session) headers.Authorization = session.idToken;
+
+  let res;
+  try {
+    res = await fetch(`${API}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch {
+    throw new ApiError("Tagvello's server didn't respond. Check your connection and try again.", 0);
+  }
+  if (res.status === 401) {
+    signIn(window.location.pathname);
+    throw new ApiError("Your sign-in expired. Taking you to Google sign-in.", 401);
+  }
+  if (!res.ok) {
+    let detail = "";
+    try {
+      detail = (await res.json()).detail;
+    } catch {
+      /* no JSON body */
+    }
+    throw new ApiError(typeof detail === "string" && detail ? detail : `Request failed (${res.status}).`, res.status);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Every call takes `demo`: true serves labeled sample data instead of the API.
+export const api = {
+  search: (q, demo) =>
+    demo
+      ? wait(450).then(() => {
+          const hits = sampleSearch.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+          return hits.length ? hits : sampleSearch;
+        })
+      : request(`/products/search?q=${encodeURIComponent(q)}`, { auth: false }),
+  stores: (id, demo) => (demo ? wait(200).then(() => sampleStorePrices(id)) : request(`/products/${id}/stores`, { auth: false })),
+  history: (id, demo) => (demo ? wait(200).then(() => sampleHistory(id)) : request(`/products/${id}/history`, { auth: false })),
+  stats: (id, demo) => (demo ? wait(200).then(() => sampleStats(id)) : request(`/products/${id}/stats`, { auth: false })),
+  watchlist: (demo) => (demo ? wait(250).then(sampleWatchlist) : request("/watchlist")),
+  track: (krogerId, demo) =>
+    demo ? wait(400).then(() => null) : request("/watchlist", { method: "POST", body: { kroger_product_id: krogerId } }),
+  untrack: (id, demo) => (demo ? wait(300).then(() => null) : request(`/watchlist/${id}`, { method: "DELETE" })),
+  alerts: (demo) => (demo ? wait(250).then(sampleAlerts) : request("/alerts")),
+  setAlert: (id, target, demo) =>
+    demo
+      ? wait(350).then(() => ({ id: 99, product_id: id, target_price: String(target), enabled: true, created_at: new Date().toISOString() }))
+      : request(`/watchlist/${id}/alerts`, { method: "POST", body: { target_price: Number(target).toFixed(2) } }),
+  deleteAlert: (alertId, demo) => (demo ? wait(250).then(() => null) : request(`/alerts/${alertId}`, { method: "DELETE" })),
+};
