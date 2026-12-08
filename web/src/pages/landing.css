@@ -74,6 +74,7 @@
 }
 
 .site-nav a {
+  white-space: nowrap;
   padding: 8px 14px;
   border-radius: 999px;
   color: var(--ink-2);
@@ -492,6 +493,75 @@
   background: var(--ink);
   color: #fff;
   transform: rotate(5deg);
+}
+
+.fan-controls {
+  display: none;
+}
+
+/* Below this width the fan doesn't fit: switch to a scrollable row. */
+@media (max-width: 1180px) {
+  .fan-wrap {
+    position: relative;
+    max-width: 1200px;
+    margin: 48px auto 32px;
+  }
+  .fan {
+    justify-content: flex-start;
+    gap: 12px;
+    margin: 0 -24px;
+    padding: 12px 24px 20px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 24px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #b7bdcc transparent;
+  }
+  .fan:focus-visible {
+    outline-offset: -2px;
+  }
+  .fan-card,
+  .fan-card:hover {
+    width: 200px;
+    margin: 0;
+    transform: none;
+    scroll-snap-align: start;
+    box-shadow: 0 20px 34px -26px rgba(29, 34, 50, 0.5);
+  }
+  .fan-chip {
+    display: none;
+  }
+  .fan-controls {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .fan-btn {
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: var(--white);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 6px 16px -8px rgba(29, 34, 50, 0.35);
+    transition: background-color 200ms var(--ease-out), opacity 200ms var(--ease-out), transform 160ms var(--ease-out);
+  }
+  .fan-btn:hover:not(:disabled) {
+    background: var(--ink);
+    color: #fff;
+  }
+  .fan-btn:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+  .fan-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
 }
 
 /* live search */
@@ -969,15 +1039,6 @@
 
 /* ---------- responsive ---------- */
 
-@media (max-width: 1100px) {
-  .fan-card {
-    width: 160px;
-    margin: 0 -22px;
-  }
-  .fan-photo {
-    height: 170px;
-  }
-}
 
 @media (max-width: 960px) {
   .site-nav {
@@ -1019,22 +1080,6 @@
     top: -10px;
     width: 2px;
     height: 10px;
-  }
-  .fan {
-    justify-content: flex-start;
-    overflow-x: auto;
-    margin: 40px -24px 32px;
-    padding: 24px 24px 40px;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-  .fan-card {
-    margin: 0 6px;
-    transform: none;
-    scroll-snap-align: center;
-  }
-  .fan-chip {
-    display: none;
   }
 }
 
@@ -1127,6 +1172,7 @@
 }
 
 .float-nav-links a {
+  white-space: nowrap;
   padding: 8px 12px;
   border-radius: 999px;
   color: var(--ink-2);
@@ -1212,7 +1258,7 @@
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
-  transition: opacity 200ms var(--ease-out), transform 300ms var(--ease-out);
+  transition: opacity 360ms ease, transform 420ms var(--ease-out);
   transform: scale(0.6);
 }
 
@@ -1224,7 +1270,13 @@
 
 .map-bubble {
   fill: #fff;
-  transition: fill 200ms var(--ease-out);
+  transition: fill 360ms ease;
+}
+
+.map-bubble-text,
+.map-bubble-city,
+.map-pin-dot {
+  transition: fill 360ms ease;
 }
 
 .map-bubble-city {
@@ -1324,7 +1376,20 @@
   border-radius: 22px;
   background: var(--white);
   outline: none;
-  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out), transform 200ms var(--ease-out);
+  cursor: default;
+  transition: background-color 360ms ease, color 360ms ease, transform 360ms var(--ease-out), box-shadow 360ms ease;
+}
+
+.store-card .store-rank,
+.store-card .store-card-name span,
+.store-card .store-card-price {
+  transition: background-color 360ms ease, color 360ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .store-card.is-on {
+    transform: translateX(4px);
+  }
 }
 
 .store-card:focus-visible {

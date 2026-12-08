@@ -4,7 +4,7 @@ import Logo, { Mark } from "../components/Logo";
 import Photo from "../components/Photo";
 import PriceLine from "../components/PriceLine";
 import StoresMap from "../components/StoresMap";
-import { GoogleIcon, MailIcon, SearchIcon } from "../components/Icons";
+import { ArrowLeft, GoogleIcon, MailIcon, SearchIcon } from "../components/Icons";
 import { api, apiConfigured } from "../lib/api";
 import { authConfigured, finishSignIn, getSession, signIn } from "../lib/auth";
 import { money } from "../lib/format";
@@ -56,6 +56,52 @@ function Phone() {
             </li>
           ))}
         </ul>
+      </div>
+    </div>
+  );
+}
+
+// Fanned cards on wide screens; a scrollable row with arrow buttons when the
+// fan no longer fits (the CSS switches layouts, this handles the buttons).
+function FanRow({ children }) {
+  const row = useRef(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
+
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const update = () =>
+      setEdges({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, []);
+
+  const page = (dir) => {
+    const el = row.current;
+    const card = el.querySelector(".fan-card");
+    const step = card ? card.getBoundingClientRect().width + 12 : 220;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: dir * step * Math.max(1, Math.floor(el.clientWidth / step) - 1), behavior: reduce ? "auto" : "smooth" });
+  };
+
+  return (
+    <div className="fan-wrap">
+      <div className="fan" role="list" ref={row} tabIndex={0} aria-label="Sample products, scroll sideways for more">
+        {children}
+      </div>
+      <div className="fan-controls">
+        <button className="fan-btn" onClick={() => page(-1)} disabled={edges.start} aria-label="Previous products">
+          <ArrowLeft width={18} height={18} />
+        </button>
+        <button className="fan-btn" onClick={() => page(1)} disabled={edges.end} aria-label="More products">
+          <ArrowLeft width={18} height={18} style={{ transform: "scaleX(-1)" }} />
+        </button>
       </div>
     </div>
   );
@@ -244,7 +290,7 @@ export default function Landing() {
       <section id="products" className="fan-section" aria-labelledby="fan-title">
         <h2 id="fan-title">Track the groceries you buy every week.</h2>
         <p className="section-sub">Save an item once. Tagvello records its price at each nearby store every morning, so you can see what it really costs.</p>
-        <div className="fan" role="list">
+        <FanRow>
           {sampleProducts.map((p, i) => {
             const best = sampleStorePrices(p.product_id)[0];
             const off = i - (sampleProducts.length - 1) / 2;
@@ -265,7 +311,7 @@ export default function Landing() {
           })}
           <span className="fan-chip fan-chip-a">{heroStores[0].city}: lowest today</span>
           <span className="fan-chip fan-chip-b">Lowest in 30 days</span>
-        </div>
+        </FanRow>
         <LiveSearch />
       </section>
 
