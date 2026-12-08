@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
-import Gallery from "../components/Gallery";
+import Photo from "../components/Photo";
 import PriceLine from "../components/PriceLine";
 import { ArrowLeft, CheckIcon, TrashIcon } from "../components/Icons";
 import { api } from "../lib/api";
@@ -119,6 +119,37 @@ function AlertForm({ productId, alert, best, demo, onSaved }) {
   );
 }
 
+// "Price facts": a nutrition-label style summary of what Tagvello has recorded.
+function PriceFacts({ best, bestStat, storeCount, target }) {
+  if (!best) return null;
+  const regular = Number(best.regular_price);
+  const price = Number(best.price);
+  const save = regular - price;
+  const rows = [
+    ["Regular price", money(regular)],
+    ["Best price today", `${money(price)} at ${best.city}`],
+    ["You'd save", save > 0 ? `${money(save)} (${Math.round((save / regular) * 100)}%)` : "Not on sale"],
+    bestStat && ["30-day low", money(bestStat.low_30d)],
+    bestStat && ["30-day average", money(bestStat.avg_30d)],
+    target && ["Your target", money(target)],
+    ["Stores checked", `${storeCount} Smith's, every morning`],
+  ].filter(Boolean);
+  return (
+    <section className="facts-label" aria-labelledby="facts-title">
+      <h2 id="facts-title">Price facts</h2>
+      <p className="facts-sub">Recorded by Tagvello at {best.city} Smith's</p>
+      <dl>
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd className="num">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 export default function Product() {
   const { id } = useParams();
   const productId = Number(id);
@@ -209,21 +240,24 @@ export default function Product() {
       <Link to={home} className="back"><ArrowLeft width={16} height={16} /> Dashboard</Link>
 
       <div className="pdp-top">
-        <section className="pdp-media" style={{ "--photo-bg": tintFor(productId) }} aria-label="Product photo">
-          <Gallery src={item?.image_url} alt={item?.name || "Product"} tint={tintFor(productId)} />
-          {verdict && (
-            <span className={`pill pill-${verdict.kind} pdp-badge`}>
-              {verdict.kind === "good" && <span className="pill-dot" />}
-              {verdict.text}
-            </span>
-          )}
-          {target && d.alert?.enabled && (
-            <div className="pdp-target-chip">
-              <span className="muted">Your target</span>
-              <strong className="num">{money(target)}</strong>
-            </div>
-          )}
-        </section>
+        <div className="pdp-left">
+          <section className="pdp-media" style={{ "--photo-bg": tintFor(productId) }} aria-label="Product photo">
+            <Photo src={item?.image_url} alt={item?.name || ""} tint={tintFor(productId)} className="pdp-photo" iconSize={72} />
+            {verdict && (
+              <span className={`pill pill-${verdict.kind} pdp-badge`}>
+                {verdict.kind === "good" && <span className="pill-dot" />}
+                {verdict.text}
+              </span>
+            )}
+            {target && d.alert?.enabled && (
+              <div className="pdp-target-chip">
+                <span className="muted">Your target</span>
+                <strong className="num">{money(target)}</strong>
+              </div>
+            )}
+          </section>
+          <PriceFacts best={best} bestStat={d.stats.find((x) => x.store_id === best?.store_id)} storeCount={d.stores.length} target={target} />
+        </div>
 
         <section className="pdp-details" aria-labelledby="pdp-title">
           <p className="pdp-brand">{[item?.brand, item?.size].filter(Boolean).join(", ")}</p>
