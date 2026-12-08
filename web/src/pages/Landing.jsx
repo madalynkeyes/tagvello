@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Logo, { Mark } from "../components/Logo";
 import Photo from "../components/Photo";
 import PriceLine from "../components/PriceLine";
+import StoresMap from "../components/StoresMap";
 import { GoogleIcon, MailIcon, SearchIcon } from "../components/Icons";
 import { api, apiConfigured } from "../lib/api";
 import { authConfigured, finishSignIn, getSession, signIn } from "../lib/auth";
@@ -134,24 +135,64 @@ export default function Landing() {
       .catch((e) => setSignInError(e.message));
   }, [params, navigate]);
 
-  const maxPrice = Math.max(...heroStores.map((s) => Number(s.price)));
+  // The hero stage is one fixed composition (phone + floating cards) that
+  // scales as a unit, so nothing overlaps at in-between widths.
+  const stageRef = useRef(null);
+  const [stageScale, setStageScale] = useState(1);
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const design = parseFloat(getComputedStyle(el).getPropertyValue("--stage-w")) || 620;
+      setStageScale(Math.min(1, e.contentRect.width / design));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Floating nav: appears once the hero's own header has scrolled away.
+  const [floatNav, setFloatNav] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setFloatNav(window.scrollY > 140));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  const navLinks = (
+    <>
+      <a href="#products">Products</a>
+      <a href="#stores">Stores</a>
+      <a href="#sales">Sales</a>
+      <a href="#how">How it works</a>
+    </>
+  );
+  const navAction = session ? (
+    <Link className="btn btn-primary btn-sm" to="/dashboard">Your dashboard</Link>
+  ) : (
+    <button className="btn btn-primary btn-sm" onClick={() => startTracking(navigate)}>Sign in</button>
+  );
 
   return (
     <div className="landing">
+      <div className={`float-nav ${floatNav ? "is-on" : ""}`} aria-hidden={!floatNav} inert={!floatNav}>
+        <Logo />
+        <nav aria-label="Site, floating" className="float-nav-links">{navLinks}</nav>
+        {navAction}
+      </div>
+
       <div className="hero-frame">
         <header className="site-header">
           <Logo hole="var(--panel)" />
-          <nav aria-label="Site" className="site-nav">
-            <a href="#products">Products</a>
-            <a href="#stores">Stores</a>
-            <a href="#sales">Sales</a>
-            <a href="#built">How it's built</a>
-          </nav>
-          {session ? (
-            <Link className="btn btn-primary btn-sm" to="/dashboard">Your dashboard</Link>
-          ) : (
-            <button className="btn btn-primary btn-sm" onClick={() => startTracking(navigate)}>Sign in</button>
-          )}
+          <nav aria-label="Site" className="site-nav">{navLinks}</nav>
+          {navAction}
         </header>
 
         {signInError && <p className="notice notice-error hero-error" role="alert">{signInError}</p>}
@@ -170,10 +211,11 @@ export default function Landing() {
               </button>
               <Link className="btn btn-white btn-lg" to="/demo">Try the demo</Link>
             </div>
-            <p className="hero-note">Free. No password to make.</p>
+            <p className="hero-note">Free. Try it today!</p>
           </div>
 
-          <div className="hero-stage">
+          <div className="hero-stage" ref={stageRef} style={{ "--stage-scale": stageScale }}>
+            <div className="stage-inner">
             <Phone />
             <div className="float-card float-chart" aria-hidden="true">
               <div className="float-head">
@@ -193,6 +235,7 @@ export default function Landing() {
                   <span className="num">{money(s.price)}</span>
                 </div>
               ))}
+            </div>
             </div>
           </div>
         </section>
@@ -228,82 +271,67 @@ export default function Landing() {
 
       <section id="stores" className="band wrap" aria-labelledby="stores-title">
         <div className="band-head">
-          <h2 id="stores-title">One alert watches every store.</h2>
-          <p>The same package can cost a dollar more two exits up I-15. Tagvello records each Smith's separately and tells you which one to drive to.</p>
+          <h2 id="stores-title">Every Smith's near you, side by side.</h2>
+          <p>Tagvello checks five Smith's stores from Lehi to Spanish Fork. One alert watches all of them, so you know which one to drive to.</p>
         </div>
-        <div className="card store-card">
-          <div className="store-card-product">
-            <Photo src={hero.image_url} tint={hero.tint} className="store-card-photo" iconSize={44} />
-            <div>
-              <strong>Thick cut bacon, 24 oz</strong>
-              <span>This morning's prices</span>
-              <span className="pill pill-info">Sample prices</span>
-            </div>
-          </div>
-          <ol className="store-bars">
-            {heroStores.map((s, i) => (
-              <li key={s.store_id} className={i === 0 ? "is-best" : ""}>
-                <span className="store-bars-name">{s.city} Smith's</span>
-                <span className="store-bars-track" aria-hidden="true">
-                  <span style={{ width: `${(Number(s.price) / maxPrice) * 100}%` }} />
-                </span>
-                <span className="store-bars-price num">{money(s.price)}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <StoresMap stores={heroStores} productLabel="Thick cut bacon, 24 oz" />
       </section>
 
       <section id="sales" className="band wrap" aria-labelledby="sales-title">
         <div className="band-head">
           <h2 id="sales-title">Is that sale actually a sale?</h2>
-          <p>Stores advertise the discount. Tagvello keeps the regular price and the sale price apart, then compares today's price with everything it has recorded.</p>
+          <p>Tagvello keeps the regular price and the sale price apart, then checks today's price against everything it has recorded.</p>
         </div>
-        <div className="sale-pair">
-          <figure className="card shelf-tag">
-            <figcaption>What the shelf says</figcaption>
-            <Photo src={sampleProducts[1].image_url} tint={sampleProducts[1].tint} className="shelf-photo" iconSize={40} />
-            <div className="shelf-tag-card">
-              <span className="shelf-tag-flag">Sale</span>
-              <strong className="num">{money(jamStats.price)}</strong>
-              <span className="num">Reg. {money(sampleProducts[1].regular)}. Raspberry jam, 18 oz</span>
+        <div className="card sale-card">
+          <div className="sale-shelf">
+            <Photo src={sampleProducts[1].image_url} tint={sampleProducts[1].tint} className="sale-photo" iconSize={24} />
+            <div>
+              <span className="sale-kicker">The shelf says</span>
+              <div className="sale-price">
+                <span className="shelf-tag-flag">Sale</span>
+                <strong className="num">{money(jamStats.price)}</strong>
+                <s className="num">{money(sampleProducts[1].regular)}</s>
+              </div>
+              <span className="muted-sm">Raspberry jam, 18 oz</span>
             </div>
-          </figure>
-          <figure className="card verdict-card">
-            <figcaption>What the history says</figcaption>
-            <p className="verdict-line">
-              <span className="num">{Math.abs(Number(jamStats.pct_vs_avg)).toFixed(0)}%</span> below its 8-week average at{" "}
-              {jamStats.city} Smith's, and the lowest price recorded there.
+          </div>
+          <div className="sale-history">
+            <span className="sale-kicker">The history says</span>
+            <p className="sale-verdict">
+              <span className="num">{Math.abs(Number(jamStats.pct_vs_avg)).toFixed(0)}%</span> below its 8-week average, and the lowest
+              price recorded at {jamStats.city} Smith's.
             </p>
-            <div className="range" aria-hidden="true">
-              <div className="range-track" />
-              <span className="range-mark" style={{ left: `${((jamStats.avg_30d - jamStats.low_30d) / (jamStats.high_30d - jamStats.low_30d)) * 100}%` }} />
-              <span className="range-now" style={{ left: "0%" }} />
+            <div className="sale-range">
+              <div className="range" aria-hidden="true">
+                <div className="range-track" />
+                <span className="range-mark" style={{ left: `${((jamStats.avg_30d - jamStats.low_30d) / (jamStats.high_30d - jamStats.low_30d)) * 100}%` }} />
+                <span className="range-now" style={{ left: "0%" }} />
+              </div>
+              <dl className="range-labels num">
+                <div><dt>Low</dt><dd>{money(jamStats.low_30d)}</dd></div>
+                <div><dt>Average</dt><dd>{money(jamStats.avg_30d)}</dd></div>
+                <div><dt>High</dt><dd>{money(jamStats.high_30d)}</dd></div>
+              </dl>
             </div>
-            <dl className="range-labels num">
-              <div><dt>Low</dt><dd>{money(jamStats.low_30d)}</dd></div>
-              <div><dt>Average</dt><dd>{money(jamStats.avg_30d)}</dd></div>
-              <div><dt>High</dt><dd>{money(jamStats.high_30d)}</dd></div>
-            </dl>
-            <span className="pill pill-good"><span className="pill-dot" />Good time to buy</span>
-          </figure>
+          </div>
+          <span className="pill pill-good sale-pill"><span className="pill-dot" />Good time to buy</span>
         </div>
       </section>
 
-      <section className="facts wrap" aria-labelledby="facts-title">
+      <section id="how" className="facts wrap" aria-labelledby="facts-title">
         <h2 id="facts-title" className="sr-only">How it works</h2>
         <div className="facts-panel">
-          <div className="fact">
+          <div className="fact" tabIndex={0}>
             <strong>Find it once.</strong>
-            <p>Search Smith's and save the things you buy. Sign in with Google, no password to make.</p>
+            <p>Search for your favorite products and save the things you buy to your personal watchlist.</p>
           </div>
-          <div className="fact">
+          <div className="fact" tabIndex={0}>
             <strong>Track it automatically.</strong>
-            <p>At 6:00 every morning, a background job records the price at each nearby store, even when the site is closed.</p>
+            <p>Every morning, Tagvello checks the price of everything on your watchlist at each nearby store, so you never have to.</p>
           </div>
-          <div className="fact fact-accent">
+          <div className="fact fact-accent" tabIndex={0}>
             <strong>Buy it when the price is right.</strong>
-            <p>Set a target. When any store reaches it, you get one email, not a daily stream of them.</p>
+            <p>Set a target price. When any store reaches it, you get one email, not a daily stream of them.</p>
           </div>
         </div>
       </section>

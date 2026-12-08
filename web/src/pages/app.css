@@ -27,8 +27,15 @@
 /* ---------- header (Twisty-style) ---------- */
 
 .app-header {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
   max-width: 1320px;
-  margin: 0 auto;
+  margin: 0 auto 8px;
+  border-radius: 999px;
+  background: rgba(231, 234, 240, 0.82);
+  backdrop-filter: saturate(1.5) blur(14px);
+  -webkit-backdrop-filter: saturate(1.5) blur(14px);
   height: 72px;
   display: flex;
   align-items: center;
@@ -43,6 +50,7 @@
 
 .app-nav a {
   position: relative;
+  white-space: nowrap;
   height: 40px;
   display: inline-flex;
   align-items: center;
@@ -1177,9 +1185,34 @@
   }
   .dash-side {
     padding-top: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    align-items: start;
   }
   .pdp-media {
     min-height: 380px;
+  }
+}
+
+@media (max-width: 900px) {
+  .app-header {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 10px 8px 12px;
+    gap: 12px;
+    border-radius: 28px;
+  }
+  .app-nav {
+    order: 1;
+    margin-left: auto;
+  }
+  .app-user {
+    order: 2;
+  }
+  .app-search {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
   }
 }
 
