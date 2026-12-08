@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from app.auth import get_current_user
 from app.db import get_conn
 from app.deps import get_kroger
-from app.kroger import KrogerClient
+from app.kroger import KrogerClient, KrogerError
 from app.schemas import WatchlistAdd, WatchlistItem
 from app.catalog import track_product
 from app.pricing import record_first_prices
@@ -84,14 +84,21 @@ def add_to_watchlist(
     stores = conn.execute("SELECT external_location_id FROM stores ORDER BY id").fetchall()
     product = None
     fetched = {}   # store location id -> Kroger response, reused for the first prices below
+    failures = 0
     for store in stores:
         location_id = store["external_location_id"]
-        product = kroger.get_product(body.kroger_product_id, location_id)
+        try:
+            product = kroger.get_product(body.kroger_product_id, location_id)
+        except KrogerError:
+            failures += 1
+            continue
         fetched[location_id] = product
         if product is not None:
             break
-    if product is None:
+    if product is None and failures == 0:
         raise HTTPException(status_code=404, detail="Product not found")
+    if product is None:
+        raise HTTPException(status_code=503, detail=f"Couldn't reach {failures} of {len(stores)} stores. Try again in a minute.")
     if not product.upc:
         raise HTTPException(status_code=422,detail="This product has no UPC, so it can't be tracked")
     product_id = track_product(conn,product)

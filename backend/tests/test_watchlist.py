@@ -170,6 +170,65 @@ def test_krogererror_at_one_store_still_adds_item(client,fake_kroger,store_ids,c
     assert response.json()["best_price"] == "4.00"
 
 
+def test_krogererror_at_first_store_still_adds_item(client,fake_kroger,store_ids,conn):
+    # insert prices into all the stores
+    fake_kroger.prices[store_ids[0]] = Decimal("2.99")
+    fake_kroger.prices[store_ids[1]] = Decimal("3.00")
+    fake_kroger.prices[store_ids[2]] = Decimal("4.00")
+    fake_kroger.prices[store_ids[3]] = Decimal("5.99")
+
+    # put one store in fail_at
+    fake_kroger.fail_at.add(store_ids[0])
+
+    # insert item into watchlist, we will still get a price from other stores
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 201
+
+    # check that there is one row in ingestion_runs that show 1 failure
+    runs = conn.execute(
+        """
+        SELECT status, listings_checked, failures FROM ingestion_runs
+        """
+    ).fetchall()
+    assert len(runs)==1
+    run = runs[0]
+    assert run["failures"] == 1
+    assert run["listings_checked"] == 3
+    assert run["status"] == "succeeded"
+
+    # check that the best price is $3 since store 0 run failed
+    assert response.json()["best_price"] == "3.00"
+
+
+def test_krogererror_all_stores_unresponsive(client,fake_kroger,store_ids,conn):
+    # every store carries the product, so only the failures can stop it
+    fake_kroger.prices[store_ids[0]] = Decimal("2.99")
+    fake_kroger.prices[store_ids[1]] = Decimal("3.00")
+    fake_kroger.prices[store_ids[2]] = Decimal("4.00")
+    fake_kroger.prices[store_ids[3]] = Decimal("5.99")
+
+    # every store fails
+    fake_kroger.fail_at.add(store_ids[0])
+    fake_kroger.fail_at.add(store_ids[1])
+    fake_kroger.fail_at.add(store_ids[2])
+    fake_kroger.fail_at.add(store_ids[3])
+
+    # no store answered, so we can't tell if the product exists: 503, not 404
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 503
+
+def test_krogererror_first_store_unresponsive_other_stores_no_product(client,fake_kroger,store_ids,conn):
+    # only the first store carries the product; the others return None
+    fake_kroger.prices[store_ids[0]] = Decimal("2.99")
+
+    # ...and the first store fails
+    fake_kroger.fail_at.add(store_ids[0])
+
+
+    # the other stores said "not carried", but the failed store might have it: 503, not 404
+    response = client.post("/watchlist", json={"kroger_product_id": "0001"})
+    assert response.status_code == 503
+
 # ==========================================
 # DELETE /watchlist Tests
 # ==========================================
