@@ -1,4 +1,5 @@
 import { getSession, signIn } from "./auth";
+import { sampleMe, sampleExportCsv } from "./sample";
 import {
   sampleAlerts,
   sampleHistory,
@@ -18,7 +19,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = "GET", body, auth = true } = {}) {
+async function request(path, { method = "GET", body, auth = true, raw = false } = {}) {
   if (!API) throw new ApiError("The API address isn't set. Add VITE_API_URL to web/.env.local.", 0);
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
@@ -44,7 +45,8 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
     }
     throw new ApiError(typeof detail === "string" && detail ? detail : `Request failed (${res.status}).`, res.status);
   }
-  return res.status === 204 ? null : res.json();
+  if (res.status === 204) return null;
+  return raw ? res.text() : res.json();
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -74,5 +76,11 @@ export const api = {
     demo
       ? wait(250).then(() => ({ id: alertId, enabled }))
       : request(`/alerts/${alertId}/enabled`, { method: "POST", body: { enabled } }),
+  // Profile (backend: GET /me, POST /me/settings, GET /me/export, DELETE /me)
+  me: (demo) => (demo ? wait(250).then(sampleMe) : request("/me")),
+  saveSettings: (settings, demo) =>
+    demo ? wait(300).then(() => ({ ...sampleMe(), ...settings })) : request("/me/settings", { method: "POST", body: settings }),
+  exportCsv: (demo) => (demo ? wait(400).then(sampleExportCsv) : request("/me/export", { raw: true })),
+  deleteAccount: (demo) => (demo ? wait(500).then(() => null) : request("/me", { method: "DELETE" })),
   deleteAlert: (alertId, demo) => (demo ? wait(250).then(() => null) : request(`/alerts/${alertId}`, { method: "DELETE" })),
 };

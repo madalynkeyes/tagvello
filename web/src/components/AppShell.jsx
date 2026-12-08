@@ -2,7 +2,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import Logo from "./Logo";
 import { SearchIcon } from "./Icons";
-import { authConfigured, getSession, signIn, signOut } from "../lib/auth";
+import { getSession, signOut } from "../lib/auth";
 import "../pages/app.css";
 
 export function useDemo() {
@@ -53,9 +53,7 @@ export default function AppShell() {
           {demo ? (
             <>
               <span className="pill pill-info demo-pill">Demo, sample prices</span>
-              {authConfigured && (
-                <button className="btn btn-accent btn-sm" onClick={() => signIn("/dashboard")}>Sign in</button>
-              )}
+              <NavLink to="/demo/profile" className="avatar" aria-label="Profile">DS</NavLink>
             </>
           ) : (
             <div className="avatar-wrap">
@@ -65,7 +63,8 @@ export default function AppShell() {
               {menu && (
                 <div className="avatar-menu">
                   <span className="muted">{session?.email}</span>
-                  <button className="btn btn-quiet btn-sm" onClick={signOut}>Sign out</button>
+                  <NavLink to="/profile" className="btn btn-quiet btn-sm" onClick={() => setMenu(false)}>Your profile</NavLink>
+                  <button className="btn btn-ghost btn-sm" onClick={signOut}>Sign out</button>
                 </div>
               )}
             </div>

@@ -136,3 +136,22 @@ export const sampleSearch = sampleProducts.map((p) => {
     price: best.price,
   };
 });
+
+export function sampleMe() {
+  return {
+    email: "you@example.com",
+    created_at: daysAgo(18),
+    emails_enabled: true,
+    items_tracked: sampleProducts.length,
+    alerts_on: sampleAlerts().filter((a) => a.enabled).length,
+    emails_sent: 7,
+  };
+}
+
+export function sampleExportCsv() {
+  const rows = [["product", "size", "store", "price", "observed_at"]];
+  for (const p of sampleProducts) {
+    for (const h of sampleHistory(p.product_id)) rows.push([p.name, p.size, `${h.city} Smith's`, h.price, h.observed_at]);
+  }
+  return rows.map((r) => r.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(",")).join("\n");
+}

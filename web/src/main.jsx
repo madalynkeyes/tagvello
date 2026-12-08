@@ -9,6 +9,7 @@ import AppShell from "./components/AppShell";
 import Dashboard from "./pages/Dashboard";
 import Product from "./pages/Product";
 import Alerts from "./pages/Alerts";
+import Profile from "./pages/Profile";
 import { authConfigured, getSession, signIn } from "./lib/auth";
 
 // Signed-in pages: send visitors to Google sign-in, or to the demo when sign-in isn't set up.
@@ -40,11 +41,13 @@ createRoot(document.getElementById("root")).render(
           <Route path="/watchlist" element={<Navigate to="/dashboard" replace />} />
           <Route path="/product/:id" element={<Product />} />
           <Route path="/alerts" element={<Alerts />} />
+          <Route path="/profile" element={<Profile />} />
         </Route>
         <Route path="/demo" element={<AppShell />}>
           <Route index element={<Dashboard />} />
           <Route path="product/:id" element={<Product />} />
           <Route path="alerts" element={<Alerts />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

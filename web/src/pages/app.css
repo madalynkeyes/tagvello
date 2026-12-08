@@ -130,6 +130,9 @@
 }
 
 .avatar {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -1618,5 +1621,276 @@
 @media (max-width: 760px) {
   .facts-label dl {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- profile ---------- */
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 26px;
+}
+
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.account-head > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.account-avatar {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.account-name {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+
+.account-head .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-provider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.account-stats {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.account-stats div {
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--soft);
+}
+
+.account-stats dt {
+  font-size: 13px;
+  color: var(--stone);
+}
+
+.account-stats dd {
+  margin: 2px 0 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.profile-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.setting-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.setting-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-text h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.setting-text p {
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.setting .btn {
+  flex: none;
+}
+
+.profile-note {
+  margin: -4px 8px 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.switch {
+  flex: none;
+  position: relative;
+  width: 52px;
+  height: 30px;
+  border: none;
+  border-radius: 999px;
+  background: #cdd3df;
+  cursor: pointer;
+  transition: background-color 240ms ease;
+}
+
+.switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(29, 34, 50, 0.25);
+  transition: transform 260ms var(--ease-out);
+}
+
+.switch.is-on {
+  background: var(--green);
+}
+
+.switch.is-on .switch-knob {
+  transform: translateX(22px);
+}
+
+.switch:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
+
+/* confirm dialog */
+
+.confirm {
+  width: min(440px, calc(100% - 32px));
+  padding: 0;
+  border: none;
+  border-radius: 28px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+}
+
+.confirm::backdrop {
+  background: rgba(29, 34, 50, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.confirm[open] {
+  animation: confirm-in 240ms var(--ease-out);
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+.confirm form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px;
+}
+
+.confirm-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: #fbe4df;
+  color: #a12a1a;
+}
+
+.confirm h2 {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+
+.confirm p {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.confirm label {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (max-width: 900px) {
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .setting {
+    flex-wrap: wrap;
+  }
+  .setting-icon {
+    display: none;
+  }
+  .account-stats dd {
+    font-size: 22px;
+  }
+  .confirm-actions {
+    flex-direction: column-reverse;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-knob,
+  .confirm[open] {
+    transition: none;
+    animation: none;
   }
 }

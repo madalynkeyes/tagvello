@@ -180,6 +180,26 @@ input {
   color: #fff;
 }
 
+.btn-danger {
+  background: #c5321e;
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: #a82916;
+  color: #fff;
+}
+
+.btn-danger-quiet {
+  background: #fbe4df;
+  color: #a12a1a;
+}
+
+.btn-danger-quiet:hover {
+  background: #f7d2ca;
+  color: #8a2214;
+}
+
 .btn-white {
   background: var(--white);
   color: var(--ink);
