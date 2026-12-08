@@ -45,7 +45,7 @@ export function getSession() {
   }
 }
 
-export async function signIn(next = "/watchlist") {
+export async function signIn(next = "/dashboard") {
   if (!authConfigured) throw new Error("Sign-in isn't set up yet. Add the Cognito settings to web/.env.local.");
   const verifier = randomString();
   const challenge = base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
@@ -81,7 +81,7 @@ export async function finishSignIn(code) {
   if (!res.ok) throw new Error("Google sign-in didn't finish. Try signing in again.");
   localStorage.setItem(TOKENS_KEY, JSON.stringify(await res.json()));
   sessionStorage.removeItem(VERIFIER_KEY);
-  const next = sessionStorage.getItem(NEXT_KEY) || "/watchlist";
+  const next = sessionStorage.getItem(NEXT_KEY) || "/dashboard";
   sessionStorage.removeItem(NEXT_KEY);
   return next;
 }

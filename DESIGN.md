@@ -1,47 +1,49 @@
 ---
 name: Tagvello
 colors:
-  canvas: "#ecebe7"
-  tray: "#e2e1dc"
-  tray-line: "#d6d5cf"
-  sheet: "#f8f8f6"
+  canvas: "#e7eaf0"
+  panel: "#dce1ea"
+  soft: "#f3f5f8"
   white: "#ffffff"
-  ink: "#161616"
-  ink-secondary: "#3b3a37"
-  stone: "#67665f"
-  violet: "#4b3bff"
-  violet-ink: "#2a1fb8"
-  violet-wash: "#e6e3ff"
-  savings-green: "#0f7a55"
-  savings-wash: "#dcefe5"
+  line: "#e3e6ec"
+  ink: "#1d2232"
+  ink-secondary: "#3a4054"
+  stone: "#646b84"
+  signal: "#e8492c"
+  signal-ink: "#b5321a"
+  signal-wash: "#fce6e1"
+  sky: "#7ba2d6"
+  sky-ink: "#2f5d9a"
+  sky-wash: "#e3ecf8"
+  savings-green: "#23835a"
+  savings-wash: "#ddf0e6"
   caution-ink: "#8a5300"
   caution-wash: "#f6e8cf"
-  error-ink: "#a12a22"
 typography:
   display:
     fontFamily: "Geist Variable"
     fontSize: "5.5rem"
-    fontWeight: 600
+    fontWeight: 620
     lineHeight: 0.98
     letterSpacing: "-0.04em"
   section-heading:
     fontFamily: "Geist Variable"
-    fontSize: "3.6rem"
-    fontWeight: 600
+    fontSize: "3.75rem"
+    fontWeight: 620
     lineHeight: 1.02
-    letterSpacing: "-0.035em"
+    letterSpacing: "-0.04em"
   page-title:
     fontFamily: "Geist Variable"
-    fontSize: "2.75rem"
-    fontWeight: 600
-    lineHeight: 1.05
-    letterSpacing: "-0.035em"
-  price-hero:
-    fontFamily: "Geist Variable"
-    fontSize: "3.5rem"
-    fontWeight: 600
+    fontSize: "3rem"
+    fontWeight: 560
     lineHeight: 1
     letterSpacing: "-0.04em"
+  big-number:
+    fontFamily: "Geist Variable"
+    fontSize: "3.75rem"
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: "-0.045em"
   body:
     fontFamily: "Geist Variable"
     fontSize: "1rem"
@@ -54,42 +56,46 @@ typography:
     lineHeight: 1.4
 rounded:
   sm: "10px"
-  md: "14px"
-  lg: "20px"
-  xl: "28px"
+  md: "16px"
+  lg: "22px"
+  card: "28px"
+  frame: "36px"
   pill: "999px"
 spacing:
-  tray-pad: "8px"
-  sheet-pad: "20px"
+  frame-pad: "12px"
+  card-pad: "22px"
+  grid-gap: "12px"
   band-gap: "150px"
-  page-gutter: "24px"
 components:
   button-primary:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.white}"
     rounded: "{rounded.pill}"
     height: "44px"
-    padding: "0 20px"
-  button-quiet:
-    backgroundColor: "{colors.tray}"
+  button-accent:
+    backgroundColor: "{colors.signal}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.pill}"
+    height: "52px"
+  button-white:
+    backgroundColor: "{colors.white}"
     textColor: "{colors.ink}"
     rounded: "{rounded.pill}"
-    height: "44px"
-  tray:
-    backgroundColor: "{colors.tray}"
-    rounded: "{rounded.xl}"
-    padding: "{spacing.tray-pad}"
-  sheet:
+  frame:
+    backgroundColor: "{colors.panel}"
+    rounded: "{rounded.frame}"
+    padding: "{spacing.frame-pad}"
+  card:
     backgroundColor: "{colors.white}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.card-pad}"
+  product-card:
+    backgroundColor: "{colors.white}"
+    rounded: "{rounded.card}"
+    padding: "8px"
   pill-good:
     backgroundColor: "{colors.savings-wash}"
     textColor: "{colors.savings-green}"
-    rounded: "{rounded.pill}"
-    height: "26px"
-  pill-target:
-    backgroundColor: "{colors.violet-wash}"
-    textColor: "{colors.violet-ink}"
     rounded: "{rounded.pill}"
     height: "26px"
 ---
@@ -98,101 +104,95 @@ components:
 
 ## Overview
 
-A calm, precise workspace for watching grocery prices, played as the polished category standard at the craft level of Apple and Stripe. Warm light grays carry the page; content sits on white sheets nested inside soft gray trays. One electric violet means "your target" and the primary action's focus; a separate deep green means money saved. The signature element is the step-shaped price line crossing a dashed target, used both as the landing hero and as every product's chart.
+A friendly, photo-led grocery tracker in a cool slate palette with one signal red, modeled on the Twisty dashboard the user chose (Dec 8, 2026), with layout ideas from Somnia (phone hero), Pallet Ross (fanned product cards), Dream Decor (rounded photo grid with hover action), and Uifry/Imacof (featured banner, big numbers). Product photos carry the visual interest; the interface stays quiet around them.
 
-Built from the user's reference image (palette and type pinned by the user). Source of truth: `web/src/styles.css`, `web/src/pages/landing.css`, `web/src/pages/app.css`.
+Source of truth: `web/src/styles.css`, `web/src/pages/landing.css`, `web/src/pages/app.css`.
 
 ## Colors
 
 ### Primary
 
-- **Violet `#4b3bff`**: targets (dashed target rules, target labels), the emphasized price line, focus rings, text selection. Never a fill for large regions. Text on violet washes uses violet-ink `#2a1fb8`.
+- **Signal red `#e8492c`**: the brand mark, the main call to action (Sign in with Google, Set target), your target line and chip, the cheapest-store highlight, the "lowest" badge. Text on its wash uses `#b5321a`.
 
 ### Secondary
 
-- **Savings green `#0f7a55`**: only for a price at or below target, the cheapest store, and "good time to buy". On `#dcefe5` washes.
+- **Ink `#1d2232`** for text, primary buttons, and dark feature panels (best-deal banner, closing panel, selected store pill).
+- **Sky `#7ba2d6`** for chart points that are not the highlight; on `#e3ecf8` for informational pills (Demo, Sample prices).
+- **Savings green `#23835a`** only for at-or-below-target, savings and "good time to buy".
 
 ### Neutral
 
-- Canvas `#ecebe7` page ground, tray `#e2e1dc` section panels, sheet `#f8f8f6` placeholder and thumbnail grounds, white for content sheets.
-- Ink `#161616` text and primary buttons; ink-secondary `#3b3a37` supporting copy; stone `#67665f` captions, axis ticks, metadata.
-- Caution `#8a5300` on `#f6e8cf` for stale prices and "above usual price".
+Canvas `#e7eaf0` page, panel `#dce1ea` for the large rounded frames that hold each page, soft `#f3f5f8` insets, white cards, line `#e3e6ec` hairlines, stone `#646b84` secondary text.
 
 ### Named Rules
 
-- **One meaning per color.** Violet is the user's target, green is savings. A price that reaches target turns green, not violet.
-- **Sample data says so.** Any illustrative price is labeled as sample next to it.
+- **Red is the action and the target.** Don't use it for errors or decoration.
+- **Product tints are per product**, soft pastel tiles behind packshots (`tint` in `src/lib/sample.js`), never page-level color.
+- **Sample data says so.**
 
 ## Typography
 
-Geist (variable, self-hosted via `@fontsource-variable/geist`) for everything. Every price uses tabular figures (`.num`).
+Geist (variable, self-hosted). Tabular figures on every price.
 
 ### Hierarchy
 
-- Display (landing hero): 5.5rem / 600 / 0.98 / -0.04em, max 11ch.
-- Section heading: up to 3.6rem / 600 / -0.035em.
-- Page title (app): up to 2.75rem / 600.
-- Price hero: up to 3.5rem / 600 / -0.04em, tabular.
-- Body 16px / 400 / 1.5; supporting copy in ink-secondary; labels 13px stone.
+- Landing display 5.5rem / 620 / -0.04em, max 10ch, with the last word in signal red.
+- Section headings 3.75rem / 620.
+- App page title 3rem / 560.
+- Big numbers (savings, product price) 3.75–4.25rem / 500–600 / -0.045em.
+- Card titles 20px / 560; body 16px; labels 13px stone.
 
 ### Named Rules
 
-- **No eyebrows or kickers.** Headings carry themselves.
-- **Sentence case everywhere**, including buttons and pills.
+- **No eyebrows or kickers.** Sentence case everywhere.
 
 ## Layout
 
-- Content width `min(1200px, 100% - 48px)`. Landing bands separated by `clamp(88px, 12vw, 150px)`.
-- Section heads are a two-column grid: heading left, one paragraph right, aligned to the bottom; single column under 960px.
-- The landing hero is a stacked composition, not a split: copy and the working search on top, a full-bleed price panorama beneath, with the alert email sheet floating in the empty space at right.
-- App pages: sticky blurred header, page title, then trays. Lists are rows in one sheet, never a grid of identical cards.
+- Pages sit inside a large rounded **frame** (panel color, 32–36px radius, 12px inset), with white cards on a 12px grid gap. This frame-and-cards rhythm is the Twisty signature.
+- Landing: framed hero (copy left, phone and floating cards right), then a centered fanned-card section with live search, then alternating card sections, a three-card "how it works" row ending in an ink card, the build diagram, and an ink closing panel.
+- Dashboard: title row; best-deal ink banner beside the price tracker (big number plus lollipop chart); product photo grid beside a side column (status tick bars, mini alert list).
+- Product page: big tinted photo panel beside a white details card (brand, name, huge price, store pills, target form), then a full-width price history card with the 30-day range.
 
 ## Elevation & Depth
 
-Depth comes from the tray-and-sheet nesting first; shadows are reserved for floating things.
+Depth comes from frame, card and photo tile nesting. Shadows only on floating things: hero floating cards and phone, fanned cards, hover-lifted product cards, menus and toasts.
 
-### Shadow Vocabulary
-
-- Sheet shadow (search bars): `0 1px 2px rgba(22,22,22,.05), 0 12px 32px -12px rgba(22,22,22,.18)`.
-- Float shadow (popovers, alert email sheet, toast): `0 2px 6px rgba(22,22,22,.06), 0 28px 60px -20px rgba(22,22,22,.32)`.
-
-### Named Rules
-
-- **Border or shadow, never both.** Sheets in trays have neither.
+- Float: `0 2px 6px rgba(29,34,50,.06), 0 30px 60px -22px rgba(29,34,50,.38)`.
+- Sheet (search bars): `0 1px 2px rgba(29,34,50,.05), 0 12px 32px -14px rgba(29,34,50,.2)`.
 
 ## Shapes
 
-Trays 28px, sheets 20px, rows and thumbnails 14px, inputs 10px, buttons, search bars, pills and segmented controls fully rounded.
+Frames 32–36px, cards 28px, photo tiles 22px (inside cards, so the nested radius stays concentric), small thumbnails 12–18px or circles, buttons and inputs pills.
 
 ## Components
 
+### Logo
+
+Rounded capital T inside a left-pointing price tag with a punched hole (`src/components/Logo.jsx`), signal red, white letter; wordmark "tagvello" in Geist 620. Favicon: inverted on a red squircle.
+
 ### Buttons
 
-Pill shaped, 44px (36px small, 52px large). Primary is ink on white text; quiet is tray gray; ghost is transparent with a 6% ink hover. Press scales to 0.97.
+Pills. Primary ink; accent signal red for the one main action per view; white on tinted or dark grounds; quiet and ghost for secondary.
 
-### Chips
+### Product card
 
-Status pills, 26px: good (green), target (violet), watch (gray), stale (amber). A leading dot only on "good".
+White 28px card, 8px padding, square photo tile on the product's tint, status pill top-left, "View details" white pill that rises in on hover or focus (always visible on touch), name, big price, store.
 
-### Cards / Containers
+### Store pills
 
-Tray (gray, 8px padding, 28px radius) holding a white sheet (20px radius). The tray's head row holds a 16px title and any filter control.
-
-### Inputs / Fields
-
-Search is a white pill with sheet shadow and a violet focus wash. Money inputs are pills with a leading "$" and tabular digits.
-
-### Navigation
-
-Landing: logo, four anchor links, ghost "Sign in", primary "Try the demo". App: logo, pill tabs (active tab is a white pill), user email and sign out.
+Selectable cards with store and price; the selected one is ink; the cheapest carries a red "Lowest" tab.
 
 ### Price line
 
-Step chart: holds flat between observations, steps on change. Emphasized store in violet 3px; other stores 1.25px gray at 75% opacity; dashed violet target with its label; end dot green when at or below target, with an optional end price label.
+Step chart. Highlighted store in ink, others gray, dashed red target with its label, end dot green when at or below target with the price beside it.
+
+### Price tracker
+
+Big savings number plus a lollipop per product (photo at the base, height by how far below usual); the deepest discount gets an ink stem, red dot and a "−17%" tag.
 
 ## Do's and Don'ts
 
-- Do keep exactly one orchestrated motion moment per page (the landing line reveal, end dot, then email sheet). Respect reduced motion with fades and end states.
-- Do label sample prices. Don't invent user counts, savings totals or testimonials.
-- Don't use gradient text, glass as decoration, one-sided accent borders, or sparklines in place of real charts.
-- Don't nest cards inside cards; a sheet inside a tray is the only nesting.
+- Do lead with product photos; real Kroger packshots in production, labeled sample data in the demo.
+- Do keep one orchestrated motion moment on the landing hero (phone rises, notification drops, chart draws, cards float in) and respect reduced motion.
+- Don't invent user counts, savings totals or testimonials.
+- Don't use gradient text, glass as decoration, one-sided accent borders, or nested cards beyond frame → card → photo tile.

@@ -14,47 +14,43 @@ export const sampleStores = [
   { store_id: 5, city: "Spanish Fork" },
 ];
 
-// Weekly steps; each array is one store's price, oldest first (8 weeks).
-const series = {
-  1: {
-    1: [15.49, 15.49, 14.99, 14.99, 15.49, 13.99, 12.49, 11.49],
-    2: [15.49, 14.99, 14.99, 13.49, 13.49, 12.99, 11.99, 10.99],
-    3: [15.99, 15.99, 15.49, 15.49, 14.99, 14.99, 13.49, 12.99],
-    4: [15.49, 15.49, 15.49, 14.49, 14.49, 13.99, 13.99, 12.49],
-    5: [15.99, 15.49, 15.49, 15.49, 14.99, 14.49, 13.99, 13.49],
-  },
-  2: {
-    1: [4.29, 4.29, 3.99, 3.99, 4.49, 4.49, 3.79, 3.79],
-    2: [4.29, 4.29, 4.29, 3.99, 3.99, 4.29, 3.99, 3.49],
-    3: [4.49, 4.49, 4.29, 4.29, 4.29, 3.99, 3.99, 3.99],
-    4: [4.29, 3.99, 3.99, 3.99, 4.29, 4.29, 3.79, 3.79],
-    5: [4.49, 4.49, 4.49, 4.29, 4.29, 4.29, 4.29, 3.99],
-  },
-  3: {
-    1: [8.99, 8.99, 8.49, 8.49, 8.99, 8.99, 8.99, 8.99],
-    2: [8.99, 8.99, 8.99, 8.49, 8.49, 8.99, 9.29, 9.29],
-    3: [9.29, 9.29, 8.99, 8.99, 8.99, 8.99, 9.29, 9.29],
-    4: [8.99, 8.49, 8.49, 8.99, 8.99, 8.99, 8.99, 9.49],
-    5: [9.29, 9.29, 9.29, 8.99, 8.99, 8.99, 9.29, 9.29],
-  },
-  4: {
-    1: [6.49, 6.49, 5.99, 5.99, 5.49, 5.49, 4.99, 4.99],
-    2: [6.49, 6.49, 6.49, 5.99, 5.99, 5.49, 5.49, 5.29],
-    3: [6.79, 6.79, 6.49, 6.49, 5.99, 5.99, 5.49, 5.49],
-    4: [6.49, 6.49, 5.99, 5.99, 5.99, 5.49, 5.49, 5.49],
-    5: [6.79, 6.49, 6.49, 6.49, 5.99, 5.99, 5.79, 5.79],
-  },
+// Weekly price steps per store, oldest first (8 weeks), as a fraction of the regular price.
+const shape = {
+  1: [1, 1, 0.97, 0.97, 1, 0.93, 0.87, 0.81],
+  2: [1, 0.97, 0.97, 0.9, 0.9, 0.86, 0.8, 0.76],
+  3: [1.03, 1.03, 1, 1, 0.97, 0.97, 0.9, 0.86],
+  4: [1, 1, 1, 0.94, 0.94, 0.9, 0.9, 0.84],
+  5: [1.03, 1, 1, 1, 0.97, 0.94, 0.9, 0.9],
 };
+const offset = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 0 };
+function seriesFor(productId) {
+  const p = sampleProducts.find((x) => x.product_id === productId) || sampleProducts[0];
+  const out = {};
+  for (const sid of [1, 2, 3, 4, 5]) {
+    // rotate which store is cheapest per product so the data varies
+    const key = ((sid - 1 + offset[p.product_id]) % 5) + 1;
+    out[sid] = shape[key].map((f) => Number((Math.round(p.regular * f * 10) / 10 - 0.01).toFixed(2)));
+  }
+  return out;
+}
+
+// Real Smith's (Kroger) catalog items; photos load from Kroger's image server
+// the same way live search results do. Prices here are illustrative.
+const img = (upc) => `https://www.kroger.com/product/images/large/front/${upc}`;
 
 export const sampleProducts = [
-  { product_id: 1, name: "Tide PODS Original Laundry Detergent Pacs", brand: "Tide", size: "42 ct", target: 11.99, regular: 15.49 },
-  { product_id: 2, name: "Kroger Grade A Large White Eggs", brand: "Kroger", size: "18 ct", target: 3.5, regular: 4.29 },
-  { product_id: 3, name: "Tillamook Medium Cheddar Cheese Block", brand: "Tillamook", size: "2 lb", target: 7.99, regular: 8.99 },
-  { product_id: 4, name: "fairlife 2% Reduced Fat Ultra-Filtered Milk", brand: "fairlife", size: "52 fl oz", target: 4.99, regular: 6.49 },
+  { product_id: 1, name: "Kroger Hardwood Smoked Thick Cut Bacon", brand: "Kroger", size: "24 oz", target: 7.99, regular: 9.99, image_url: img("0001111097210"), tint: "#f6ded6" },
+  { product_id: 2, name: "Kroger Raspberry Jam Seedless", brand: "Kroger", size: "18 oz", target: 2.99, regular: 4.69, image_url: img("0001111012377"), tint: "#f4dbe3" },
+  { product_id: 3, name: "Kroger Country Club Original Crackers", brand: "Kroger", size: "18.27 oz", target: 2.99, regular: 3.99, image_url: img("0001111014754"), tint: "#f6ead3" },
+  { product_id: 4, name: "Kroger Ultimate Caesar Salad Kit", brand: "Kroger", size: "17.4 oz", target: 4.49, regular: 5.99, image_url: img("0001111065146"), tint: "#e0eedc" },
+  { product_id: 5, name: "Kroger Original Kettle Cooked Potato Chips", brand: "Kroger", size: "8 oz", target: 1.99, regular: 2.29, image_url: img("0001111002994"), tint: "#f5ecd2" },
+  { product_id: 6, name: "Kroger Tomato Ketchup", brand: "Kroger", size: "40 oz", target: 1.89, regular: 2.19, image_url: img("0001111090436"), tint: "#f7dcd5" },
 ];
 
+export const tintFor = (id) => sampleProducts.find((p) => p.product_id === id)?.tint;
+
 export function sampleHistory(productId) {
-  const s = series[productId] || series[1];
+  const s = seriesFor(productId);
   const points = [];
   for (const store of sampleStores) {
     s[store.store_id].forEach((price, i) => {
@@ -66,7 +62,7 @@ export function sampleHistory(productId) {
 
 export function sampleStorePrices(productId) {
   const p = sampleProducts.find((x) => x.product_id === productId) || sampleProducts[0];
-  const s = series[p.product_id] || series[1];
+  const s = seriesFor(p.product_id);
   return sampleStores
     .map((store) => {
       const price = s[store.store_id].at(-1);
@@ -83,7 +79,7 @@ export function sampleStorePrices(productId) {
 }
 
 export function sampleStats(productId) {
-  const s = series[productId] || series[1];
+  const s = seriesFor(productId);
   return sampleStores.map((store) => {
     const prices = s[store.store_id];
     const price = prices.at(-1);
@@ -109,7 +105,7 @@ export function sampleWatchlist() {
       name: p.name,
       brand: p.brand,
       size: p.size,
-      image_url: null,
+      image_url: p.image_url,
       best_price: best.price,
       best_store: best.city,
       last_checked_at: daysAgo(0),
@@ -127,8 +123,16 @@ export function sampleAlerts() {
   }));
 }
 
-export const sampleSearch = [
-  { kroger_product_id: "s1", name: "Tide PODS Original Laundry Detergent Pacs", brand: "Tide", size: "42 ct", image_url: null, regular_price: "15.49", promo_price: "10.99", price: "10.99" },
-  { kroger_product_id: "s2", name: "Kroger Grade A Large White Eggs", brand: "Kroger", size: "18 ct", image_url: null, regular_price: "4.29", promo_price: null, price: "4.29" },
-  { kroger_product_id: "s3", name: "Tillamook Medium Cheddar Cheese Block", brand: "Tillamook", size: "2 lb", image_url: null, regular_price: "8.99", promo_price: null, price: "8.99" },
-];
+export const sampleSearch = sampleProducts.map((p) => {
+  const best = sampleStorePrices(p.product_id)[0];
+  return {
+    kroger_product_id: `s${p.product_id}`,
+    name: p.name,
+    brand: p.brand,
+    size: p.size,
+    image_url: p.image_url,
+    regular_price: String(p.regular),
+    promo_price: Number(best.price) < p.regular ? best.price : null,
+    price: best.price,
+  };
+});

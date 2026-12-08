@@ -44,12 +44,12 @@ Pricing can be current, stale, or unavailable; the UI must distinguish these. Pr
 ## Brand Commitments
 
 - Name: Tagvello. Tagline: "Find it once. Track it automatically. Buy it when the price is right."
-- Visual standard (chosen Dec 8, 2026, over two rolled concept directions): the calm, polished category standard, played straight, at the craft level of Apple and Stripe. Palette and type pinned by the user's reference: warm light grays, near-black, one electric violet accent, a clean grotesk sans.
-- Logo concept the user likes: a V whose right stroke carries a price tag (to be recolored; final mark drawn by the user in Illustrator).
+- Visual direction (revised Dec 8, 2026 by the user): Twisty-style slate and signal-red palette, photo-led, with a phone hero, fanned product cards, a rounded photo product grid, and a dashboard mixing a featured banner, big numbers and charts. See DESIGN.md.
+- Logo (chosen Dec 8, 2026): a rounded capital T inside a price tag with a punched hole.
 
 ## Evidence on Hand
 
-- Real store-by-store prices from the Kroger API for products the user tracks. Product images come from the Kroger API.
+- Real store-by-store prices from the Kroger API for products the user tracks. Product images come from the Kroger API. The demo uses real Smith's catalog items (Kroger UPCs) with illustrative prices.
 - No testimonials, user counts, or savings totals exist. Do not invent them.
 
 ## Product Principles

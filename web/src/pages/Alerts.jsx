@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
-import Thumb from "../components/Thumb";
+import Photo from "../components/Photo";
+import { tintFor } from "../lib/sample";
 import { api } from "../lib/api";
 import { money, storeName } from "../lib/format";
 import useLoad from "../lib/useLoad";
@@ -34,11 +35,11 @@ export default function Alerts() {
   const list = data.data || [];
 
   return (
-    <div className="page">
-      <div className="page-head">
+    <div className="dash">
+      <div className="dash-title">
         <div>
           <h1>Price alerts</h1>
-          <p className="page-sub">
+          <p className="muted">
             One email when any Smith's reaches your target, and another only if it rises and drops back.
           </p>
         </div>
@@ -51,8 +52,8 @@ export default function Alerts() {
         </div>
       )}
 
-      <section className="tray" aria-label="Your alerts">
-        <div className="sheet item-list">
+      <section className="panel" aria-label="Your alerts">
+        <div className="item-list">
           {data.status === "loading" &&
             [0, 1].map((i) => <div key={i} className="item-skeleton" style={{ animationDelay: `${i * 90}ms` }} />)}
 
@@ -60,7 +61,7 @@ export default function Alerts() {
             <div className="empty">
               <h3>No alerts yet.</h3>
               <p>Open an item on your watchlist and set the price you'd happily pay.</p>
-              <Link className="btn btn-primary" to={base || "/watchlist"}>Go to your watchlist</Link>
+              <Link className="btn btn-primary" to={base || "/dashboard"}>Go to your dashboard</Link>
             </div>
           )}
 
@@ -69,7 +70,7 @@ export default function Alerts() {
             const reached = best != null && Number(best) <= Number(a.target_price);
             return (
               <div className="item alert-row" key={a.id}>
-                <Thumb src={a.item?.image_url} size={56} />
+                <Photo src={a.item?.image_url} tint={tintFor(a.product_id)} className="row-photo" iconSize={20} />
                 <Link to={`${base}/product/${a.product_id}`} className="item-name">
                   <strong>{a.item?.name || `Product ${a.product_id}`}</strong>
                   <span>{a.item?.best_store ? `Best now: ${money(best)} at ${storeName(a.item.best_store)}` : "Waiting for the first price check"}</span>

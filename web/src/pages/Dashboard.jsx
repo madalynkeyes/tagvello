@@ -1,0 +1,332 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useBase, useDemo } from "../components/AppShell";
+import Photo from "../components/Photo";
+import { BellIcon, CheckIcon, PlusIcon, StoreIcon } from "../components/Icons";
+import { api } from "../lib/api";
+import { checkedLabel, isStale, money, storeName } from "../lib/format";
+import { tintFor } from "../lib/sample";
+import useLoad from "../lib/useLoad";
+
+const PENDING_KEY = "tagvello.pendingTrack";
+
+function statusOf(item) {
+  if (item.best_price == null) return { kind: "stale", text: "No price yet" };
+  if (isStale(item.last_checked_at)) return { kind: "stale", text: "May be out of date" };
+  if (item.target == null) return { kind: "watch", text: "No target" };
+  const gap = Number(item.best_price) - Number(item.target);
+  if (gap <= 0) return { kind: "good", text: "At your target" };
+  return { kind: "watch", text: `${money(gap)} to go` };
+}
+
+function SearchResults({ q, demo, onAdded, onClose }) {
+  const [state, setState] = useState({ status: "loading", results: [], error: "" });
+  const [adding, setAdding] = useState(null);
+
+  useEffect(() => {
+    let live = true;
+    setState({ status: "loading", results: [], error: "" });
+    api
+      .search(q, demo)
+      .then((r) => live && setState({ status: "done", results: r.slice(0, 6), error: "" }))
+      .catch((e) => live && setState({ status: "error", results: [], error: e.message }));
+    return () => {
+      live = false;
+    };
+  }, [q, demo]);
+
+  async function add(r) {
+    setAdding(r.kroger_product_id);
+    try {
+      await api.track(r.kroger_product_id, demo);
+      onAdded(r.name);
+    } catch (e) {
+      setState((s) => ({ ...s, error: e.message }));
+    } finally {
+      setAdding(null);
+    }
+  }
+
+  return (
+    <section className="panel search-panel" aria-labelledby="search-title">
+      <div className="panel-head">
+        <h2 id="search-title">Results for “{q}”</h2>
+        <button className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
+      </div>
+      {state.status === "loading" && <div className="search-row">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton search-skel" />)}</div>}
+      {state.error && <p className="field-error" role="alert">{state.error}</p>}
+      {state.status === "done" && state.results.length === 0 && <p className="muted">Smith's has nothing matching “{q}”. Try the product type, like “chips”.</p>}
+      {state.status === "done" && state.results.length > 0 && (
+        <div className="search-row">
+          {state.results.map((r) => (
+            <div key={r.kroger_product_id} className="search-card">
+              <Photo src={r.image_url} className="search-photo" />
+              <strong>{r.name}</strong>
+              <span className="muted num">{[r.size, money(r.price)].filter(Boolean).join(", ")}</span>
+              <button className="btn btn-primary btn-sm" onClick={() => add(r)} disabled={adding === r.kroger_product_id}>
+                <PlusIcon width={15} height={15} /> {adding === r.kroger_product_id ? "Adding…" : "Track"}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Lollipops({ items, base }) {
+  const below = items.map((i) => Math.max(0, -(i.pct ?? 0)));
+  const max = Math.max(...below, 1);
+  const min = Math.min(...below);
+  const best = items.reduce((a, b) => ((b.pct ?? 0) < (a?.pct ?? 0) ? b : a), null);
+  return (
+    <div className="lolli" role="list" aria-label="How far each item is below its usual price">
+      {items.map((it) => {
+        const pct = it.pct ?? 0;
+        const v = Math.max(0, -pct);
+        const h = 18 + ((v - min) / (max - min || 1)) * 82;
+        const isBest = best && it.product_id === best.product_id && pct < 0;
+        return (
+          <Link role="listitem" to={`${base}/product/${it.product_id}`} key={it.product_id} className={`lolli-col ${isBest ? "is-best" : ""}`} aria-label={`${it.name}: ${Math.abs(pct).toFixed(0)}% ${pct <= 0 ? "below" : "above"} usual`}>
+            {isBest && <span className="lolli-tip num">−{Math.abs(pct).toFixed(0)}%</span>}
+            <span className="lolli-stem" style={{ height: `${h}%` }}>
+              <span className="lolli-dot" />
+            </span>
+            <Photo src={it.image_url} tint={tintFor(it.product_id)} className="lolli-photo" iconSize={14} />
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function Dashboard() {
+  const demo = useDemo();
+  const base = useBase();
+  const [params, setParams] = useSearchParams();
+  const q = params.get("q");
+  const [filter, setFilter] = useState("all");
+  const [toast, setToast] = useState("");
+
+  const data = useLoad(async () => {
+    const [items, alerts] = await Promise.all([api.watchlist(demo), api.alerts(demo)]);
+    const targets = Object.fromEntries(alerts.filter((a) => a.enabled).map((a) => [a.product_id, a.target_price]));
+    const stats = await Promise.all(items.map((it) => api.stats(it.product_id, demo).catch(() => [])));
+    return items.map((it, i) => {
+      const s = stats[i].find((x) => x.city === it.best_store) || stats[i][0];
+      return {
+        ...it,
+        target: targets[it.product_id] ?? null,
+        pct: s ? Number(s.pct_vs_avg) : null,
+        avg: s ? Number(s.avg_30d) : null,
+        lowest: s?.is_lowest_30d ?? false,
+      };
+    });
+  }, [demo]);
+
+  useEffect(() => {
+    const pending = sessionStorage.getItem(PENDING_KEY);
+    if (!pending || demo) return;
+    sessionStorage.removeItem(PENDING_KEY);
+    api.track(pending, false).then(() => {
+      setToast("Added to your list. Set a target to get an email.");
+      data.reload();
+    }).catch((e) => setToast(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 4200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const items = useMemo(() => (data.data || []).map((it) => ({ ...it, status: statusOf(it) })), [data.data]);
+  const featured = items.filter((i) => i.pct != null).sort((a, b) => a.pct - b.pct)[0];
+  const atTarget = items.filter((i) => i.status.kind === "good");
+  const watching = items.filter((i) => i.status.kind === "watch" && i.target != null);
+  const noTarget = items.filter((i) => i.target == null);
+  const savings = items.reduce((sum, i) => sum + (i.avg && i.best_price ? Math.max(0, i.avg - Number(i.best_price)) : 0), 0);
+  const lastChecked = items.map((i) => i.last_checked_at).filter(Boolean).sort().at(-1);
+  const shown = filter === "good" ? atTarget : items;
+
+  if (data.status === "loading") {
+    return (
+      <div className="dash">
+        <div className="dash-top">
+          <div className="skeleton" style={{ height: 340 }} />
+          <div className="skeleton" style={{ height: 340 }} />
+        </div>
+        <div className="skeleton" style={{ height: 300 }} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="dash">
+      <div className="dash-title">
+        <h1>Your groceries</h1>
+        <p className="muted">{checkedLabel(lastChecked)} at {new Set(items.map((i) => i.best_store).filter(Boolean)).size || "your"} nearby stores.</p>
+      </div>
+
+      {q && (
+        <SearchResults
+          q={q}
+          demo={demo}
+          onClose={() => setParams({})}
+          onAdded={(name) => {
+            setToast(`${name} added. Its first prices are in.`);
+            setParams({});
+            if (!demo) data.reload();
+          }}
+        />
+      )}
+
+      {data.status === "error" && (
+        <div className="notice notice-error" role="alert">
+          {data.error}
+          <button className="btn btn-sm btn-ghost" onClick={data.reload}>Try again</button>
+        </div>
+      )}
+
+      {items.length === 0 && data.status !== "error" ? (
+        <section className="panel empty-hero">
+          <h2>Start with one thing you buy every week.</h2>
+          <p className="muted">Search Smith's in the bar at the top. Tagvello records its price at every nearby store from tomorrow morning on.</p>
+        </section>
+      ) : (
+        <>
+          <div className="dash-top">
+            {featured && (
+              <section className="feature" aria-labelledby="feature-title">
+                <div className="feature-copy">
+                  <span className="pill pill-dark">Best deal on your list</span>
+                  <h2 id="feature-title">{featured.name.replace(/^Kroger /, "")}</h2>
+                  <div className="feature-price">
+                    <strong className="num">{money(featured.best_price)}</strong>
+                    <span>
+                      at {storeName(featured.best_store)}
+                      {featured.pct < 0 && <>, <span className="num">{Math.abs(featured.pct).toFixed(0)}%</span> below usual</>}
+                    </span>
+                  </div>
+                  <div className="feature-actions">
+                    <Link className="btn btn-primary" to={`${base}/product/${featured.product_id}`}>View details</Link>
+                    {featured.lowest && <span className="pill pill-good"><span className="pill-dot" />Lowest in 30 days</span>}
+                  </div>
+                </div>
+                <div className="feature-art">
+                  <span className="feature-ring" aria-hidden="true" />
+                  <Photo src={featured.image_url} alt={featured.name} tint="#fff" className="feature-photo" iconSize={56} />
+                </div>
+              </section>
+            )}
+
+            <section className="panel tracker" aria-labelledby="tracker-title">
+              <div className="panel-head">
+                <h2 id="tracker-title">Price tracker</h2>
+                <span className="muted">vs. usual price</span>
+              </div>
+              <div className="tracker-body">
+                <div className="tracker-big">
+                  <strong className="num">{money(savings)}</strong>
+                  <p className="muted">less than usual if you bought your whole list at today's best prices.</p>
+                </div>
+                <Lollipops items={items} base={base} />
+              </div>
+            </section>
+          </div>
+
+          <div className="dash-main">
+            <section aria-labelledby="products-title">
+              <div className="section-head">
+                <h2 id="products-title">Your products</h2>
+                <div className="segmented" role="group" aria-label="Filter products">
+                  <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All {items.length}</button>
+                  <button aria-pressed={filter === "good"} onClick={() => setFilter("good")}>At target {atTarget.length}</button>
+                </div>
+              </div>
+              {shown.length === 0 ? (
+                <p className="panel muted empty-inline">Nothing is at your target yet. You'll get an email the morning one gets there.</p>
+              ) : (
+                <div className="product-grid-cards">
+                  {shown.map((it) => (
+                    <article key={it.product_id} className="pcard">
+                      <div className="pcard-media">
+                        <Photo src={it.image_url} alt={it.name} tint={tintFor(it.product_id)} className="pcard-photo" iconSize={40} />
+                        <span className={`pill pill-${it.status.kind} pcard-status`}>
+                          {it.status.kind === "good" && <span className="pill-dot" />}
+                          {it.status.text}
+                        </span>
+                        <Link to={`${base}/product/${it.product_id}`} className="btn btn-white pcard-cta">
+                          View details
+                        </Link>
+                      </div>
+                      <div className="pcard-body">
+                        <Link to={`${base}/product/${it.product_id}`} className="pcard-name">{it.name}</Link>
+                        <div className="pcard-row">
+                          <strong className="num">{money(it.best_price)}</strong>
+                          <span className="muted">{it.best_store ? storeName(it.best_store) : "No store yet"}</span>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <aside className="dash-side">
+              <section className="panel" aria-labelledby="status-title">
+                <div className="panel-head">
+                  <h2 id="status-title">Where things stand</h2>
+                </div>
+                <div className="ticks-group">
+                  {[
+                    ["At target", atTarget.length, "good"],
+                    ["Watching", watching.length, "accent"],
+                    ["No target", noTarget.length, "muted"],
+                  ].map(([label, n, kind]) => (
+                    <div key={label} className={`ticks ticks-${kind}`}>
+                      <span className="muted">{label}</span>
+                      <strong className="num">{n}</strong>
+                      <span className="ticks-bars" aria-hidden="true">
+                        {Array.from({ length: Math.max(items.length, 1) }).map((_, i) => (
+                          <span key={i} className={i < n ? "on" : ""} />
+                        ))}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="panel" aria-labelledby="alerts-title">
+                <div className="panel-head">
+                  <h2 id="alerts-title">Price alerts</h2>
+                  <Link to={`${base}/alerts`} className="see-all">See all</Link>
+                </div>
+                <ul className="mini-alerts">
+                  {items.filter((i) => i.target).slice(0, 4).map((it) => (
+                    <li key={it.product_id}>
+                      <span className={`mini-icon ${it.status.kind === "good" ? "is-good" : ""}`}>
+                        {it.status.kind === "good" ? <CheckIcon width={16} height={16} /> : <BellIcon width={16} height={16} />}
+                      </span>
+                      <Link to={`${base}/product/${it.product_id}`}>{it.name.replace(/^Kroger /, "")}</Link>
+                      <span className="num muted">{money(it.target)}</span>
+                    </li>
+                  ))}
+                  {noTarget.length > 0 && (
+                    <li className="mini-hint">
+                      <span className="mini-icon"><StoreIcon width={16} height={16} /></span>
+                      <span className="muted">{noTarget.length} {noTarget.length === 1 ? "item has" : "items have"} no target yet</span>
+                    </li>
+                  )}
+                </ul>
+              </section>
+            </aside>
+          </div>
+        </>
+      )}
+
+      <div className={`toast ${toast ? "is-on" : ""}`} role="status" aria-live="polite">{toast}</div>
+    </div>
+  );
+}

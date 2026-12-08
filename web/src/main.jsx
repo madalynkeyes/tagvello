@@ -5,7 +5,7 @@ import "@fontsource-variable/geist";
 import "./styles.css";
 import Landing from "./pages/Landing";
 import AppShell from "./components/AppShell";
-import Watchlist from "./pages/Watchlist";
+import Dashboard from "./pages/Dashboard";
 import Product from "./pages/Product";
 import Alerts from "./pages/Alerts";
 import { authConfigured, getSession, signIn } from "./lib/auth";
@@ -25,12 +25,13 @@ createRoot(document.getElementById("root")).render(
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route element={<RequireSession><AppShell /></RequireSession>}>
-          <Route path="/watchlist" element={<Watchlist />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/watchlist" element={<Navigate to="/dashboard" replace />} />
           <Route path="/product/:id" element={<Product />} />
           <Route path="/alerts" element={<Alerts />} />
         </Route>
         <Route path="/demo" element={<AppShell />}>
-          <Route index element={<Watchlist />} />
+          <Route index element={<Dashboard />} />
           <Route path="product/:id" element={<Product />} />
           <Route path="alerts" element={<Alerts />} />
         </Route>

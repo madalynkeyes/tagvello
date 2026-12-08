@@ -1,28 +1,40 @@
 :root {
-  --canvas: #ecebe7;
-  --tray: #e2e1dc;
-  --tray-line: #d6d5cf;
-  --sheet: #f8f8f6;
+  --canvas: #e7eaf0;
+  --panel: #dce1ea;
+  --soft: #f3f5f8;
   --white: #ffffff;
-  --ink: #161616;
-  --ink-2: #3b3a37;
-  --stone: #67665f;
-  --stone-2: #8d8c85;
-  --violet: #4b3bff;
-  --violet-ink: #2a1fb8;
-  --violet-wash: #e6e3ff;
-  --green: #0f7a55;
-  --green-wash: #dcefe5;
+  --line: #e3e6ec;
+  --ink: #1d2232;
+  --ink-2: #3a4054;
+  --stone: #646b84;
+  --stone-2: #9aa0b4;
+  --accent: #e8492c;
+  --accent-hover: #d43c20;
+  --accent-ink: #b5321a;
+  --accent-wash: #fce6e1;
+  --blue: #7ba2d6;
+  --blue-ink: #2f5d9a;
+  --blue-wash: #e3ecf8;
+  --green: #23835a;
+  --green-wash: #ddf0e6;
   --amber-ink: #8a5300;
   --amber-wash: #f6e8cf;
   --red-ink: #a12a22;
+
+  /* legacy aliases */
+  --tray: var(--soft);
+  --tray-line: var(--line);
+  --sheet: var(--soft);
+  --violet: var(--accent);
+  --violet-ink: var(--accent-ink);
+  --violet-wash: var(--accent-wash);
 
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 20px;
   --radius-xl: 28px;
-  --shadow-sheet: 0 1px 2px rgba(22, 22, 22, 0.05), 0 12px 32px -12px rgba(22, 22, 22, 0.18);
-  --shadow-float: 0 2px 6px rgba(22, 22, 22, 0.06), 0 28px 60px -20px rgba(22, 22, 22, 0.32);
+  --shadow-sheet: 0 1px 2px rgba(29, 34, 50, 0.05), 0 12px 32px -14px rgba(29, 34, 50, 0.2);
+  --shadow-float: 0 2px 6px rgba(29, 34, 50, 0.06), 0 30px 60px -22px rgba(29, 34, 50, 0.38);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
@@ -47,7 +59,7 @@
 
 html {
   scroll-behavior: smooth;
-  scrollbar-color: #b9b8b1 var(--canvas);
+  scrollbar-color: #b7bdcc var(--canvas);
 }
 
 body {
@@ -57,7 +69,7 @@ body {
 }
 
 ::selection {
-  background: var(--violet);
+  background: var(--ink);
   color: #fff;
 }
 
@@ -76,13 +88,13 @@ p {
 }
 
 a {
-  color: var(--violet-ink);
+  color: var(--blue-ink);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
 a:hover {
-  color: var(--violet);
+  color: var(--ink);
 }
 
 img {
@@ -96,11 +108,11 @@ input, button, select {
 }
 
 input {
-  caret-color: var(--violet);
+  caret-color: var(--accent);
 }
 
 :focus-visible {
-  outline: 2px solid var(--violet);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -154,8 +166,28 @@ input {
 }
 
 .btn-primary:hover {
-  background: #2e2e2c;
+  background: #31374b;
   color: #fff;
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-accent:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+
+.btn-white {
+  background: var(--white);
+  color: var(--ink);
+}
+
+.btn-white:hover {
+  background: var(--soft);
+  color: var(--ink);
 }
 
 .btn-quiet {
@@ -174,7 +206,7 @@ input {
 }
 
 .btn-ghost:hover {
-  background: rgba(22, 22, 22, 0.06);
+  background: rgba(29, 34, 50, 0.06);
   color: var(--ink);
 }
 
@@ -276,8 +308,18 @@ input {
 }
 
 .pill-target {
-  background: var(--violet-wash);
-  color: var(--violet-ink);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.pill-info {
+  background: var(--blue-wash);
+  color: var(--blue-ink);
+}
+
+.pill-dark {
+  background: var(--ink);
+  color: #fff;
 }
 
 .pill-stale {
@@ -335,6 +377,28 @@ input {
   height: 82%;
   object-fit: contain;
   mix-blend-mode: multiply;
+}
+
+/* product photo with fallback */
+.photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--photo-bg, var(--soft));
+}
+
+.photo img {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  transition: transform 500ms var(--ease-out);
+}
+
+.photo .photo-fallback {
+  color: var(--ink-2);
+  opacity: 0.55;
 }
 
 .thumb svg {

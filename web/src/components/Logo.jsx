@@ -1,22 +1,23 @@
 import { Link } from "react-router-dom";
 
-// Placeholder mark: a V whose right stroke carries a price tag.
-// Swap for the final Illustrator logo (export as SVG into src/assets).
-export function Mark({ size = 28, ink = "var(--ink)", tag = "var(--violet)", hole = "var(--canvas)" }) {
+const TAG = "M13 5h21a3.5 3.5 0 0 1 3.5 3.5v23A3.5 3.5 0 0 1 34 35H13L3.5 20z";
+
+// The Tagvello mark: a price tag with a rounded capital T.
+export function Mark({ size = 30, tag = "var(--accent)", letter = "#fff", hole = "var(--canvas)", title }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <path d="M6.5 9 L17.5 31 L27 12" fill="none" stroke={ink} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M26.5 3.5h8.2a2 2 0 0 1 2 2v8.2l-7.6 7.6-10.2-10.2z" fill={tag} />
-      <circle cx="32.2" cy="8" r="1.9" fill={hole} />
+    <svg width={size} height={size} viewBox="0 0 40 40" role={title ? "img" : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
+      <path d={TAG} fill={tag} />
+      <circle cx="11.5" cy="20" r="2.4" fill={hole} />
+      <path d="M17.5 12.5h14M24.5 12.5v16" fill="none" stroke={letter} strokeWidth="4.4" strokeLinecap="round" />
     </svg>
   );
 }
 
-export default function Logo({ to = "/", hole }) {
+export default function Logo({ to = "/", hole, light = false }) {
   return (
-    <Link to={to} className="logo" aria-label="Tagvello home">
+    <Link to={to} className={`logo ${light ? "logo-light" : ""}`} aria-label="Tagvello home">
       <Mark hole={hole} />
-      <span>Tagvello</span>
+      <span>tagvello</span>
     </Link>
   );
 }

@@ -1,34 +1,37 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
+import Photo from "../components/Photo";
 import PriceLine from "../components/PriceLine";
-import Thumb from "../components/Thumb";
-import { ArrowLeft, BellIcon, CheckIcon, TrashIcon } from "../components/Icons";
+import { ArrowLeft, CheckIcon, TrashIcon } from "../components/Icons";
 import { api } from "../lib/api";
 import { checkedLabel, isStale, money, storeName } from "../lib/format";
+import { tintFor } from "../lib/sample";
 import useLoad from "../lib/useLoad";
 
-function Verdict({ stat }) {
+function verdictOf(stat) {
   if (!stat) return null;
   const pct = Number(stat.pct_vs_avg);
+  if (stat.is_lowest_30d) return { kind: "good", text: "Lowest price in 30 days" };
+  if (pct <= -5) return { kind: "good", text: "Below its usual price" };
+  if (pct >= 5) return { kind: "stale", text: "Above usual. Consider waiting" };
+  return { kind: "watch", text: "About its usual price" };
+}
+
+function Range({ stat }) {
   const low = Number(stat.low_30d);
   const high = Number(stat.high_30d);
   const span = high - low || 1;
   const pos = (v) => `${Math.min(100, Math.max(0, ((Number(v) - low) / span) * 100))}%`;
-  let call = { kind: "watch", text: "About its usual price" };
-  if (stat.is_lowest_30d) call = { kind: "good", text: "Lowest price recorded. Good time to buy" };
-  else if (pct <= -5) call = { kind: "good", text: "Below its usual price" };
-  else if (pct >= 5) call = { kind: "stale", text: "Above its usual price. Consider waiting" };
-
+  const pct = Number(stat.pct_vs_avg);
   return (
-    <div className="verdict-block">
-      <p className="verdict-sentence">
+    <div className="range-block">
+      <p className="range-sentence">
         {Math.abs(pct) < 0.5 ? (
           <>Right at its 30-day average at {storeName(stat.city)}.</>
         ) : (
           <>
-            <span className="num">{Math.abs(pct).toFixed(1)}%</span> {pct < 0 ? "below" : "above"} its 30-day average
-            at {storeName(stat.city)}.
+            <span className="num">{Math.abs(pct).toFixed(1)}%</span> {pct < 0 ? "below" : "above"} its 30-day average at {storeName(stat.city)}.
           </>
         )}
       </p>
@@ -42,7 +45,6 @@ function Verdict({ stat }) {
         <div><dt>Average</dt><dd>{money(stat.avg_30d)}</dd></div>
         <div><dt>High</dt><dd>{money(stat.high_30d)}</dd></div>
       </dl>
-      <span className={`pill pill-${call.kind}`}>{call.kind === "good" && <span className="pill-dot" />}{call.text}</span>
     </div>
   );
 }
@@ -60,8 +62,7 @@ function AlertForm({ productId, alert, best, demo, onSaved, onDeleted }) {
     }
     setState({ status: "saving", error: "" });
     try {
-      const saved = await api.setAlert(productId, n, demo);
-      onSaved(saved);
+      onSaved(await api.setAlert(productId, n, demo));
       setState({ status: "saved", error: "" });
     } catch (err) {
       setState({ status: "error", error: err.message });
@@ -81,17 +82,9 @@ function AlertForm({ productId, alert, best, demo, onSaved, onDeleted }) {
   }
 
   return (
-    <form className="alert-form" onSubmit={save} noValidate>
-      <div className="alert-form-head">
-        <BellIcon />
-        <h2>Price alert</h2>
-      </div>
-      <p className="alert-form-help">
-        Email me when any Smith's drops to this price or lower. You'll hear once, then again only if it rises and
-        drops back.
-      </p>
-      <div className="alert-form-row">
-        <label htmlFor="target" className="sr-only">Target price in dollars</label>
+    <form className="target-form" onSubmit={save} noValidate>
+      <label htmlFor="target" className="detail-label">Email me when any store drops to</label>
+      <div className="target-row">
         <div className="money-input">
           <span aria-hidden="true">$</span>
           <input
@@ -104,20 +97,19 @@ function AlertForm({ productId, alert, best, demo, onSaved, onDeleted }) {
             }}
             placeholder={best ? (Number(best) * 0.9).toFixed(2) : "3.49"}
             aria-invalid={state.status === "error"}
-            aria-describedby={state.error ? "target-error" : undefined}
+            aria-describedby={state.error ? "target-error" : "target-help"}
           />
         </div>
-        <button className="btn btn-primary" disabled={state.status === "saving"}>
+        <button className="btn btn-accent btn-lg" disabled={state.status === "saving"}>
           {state.status === "saving" ? "Saving…" : alert ? "Update target" : "Set target"}
         </button>
       </div>
       {state.status === "error" && <p id="target-error" className="field-error" role="alert">{state.error}</p>}
-      {state.status === "saved" && (
-        <p className="field-ok" role="status"><CheckIcon width={16} height={16} /> Target saved. Tagvello checks every morning.</p>
+      {state.status === "saved" && <p className="field-ok" role="status"><CheckIcon width={16} height={16} /> Target saved. Tagvello checks every morning.</p>}
+      {state.status !== "error" && state.status !== "saved" && (
+        <p id="target-help" className="muted small">One email when it gets there, then again only if it rises and drops back.</p>
       )}
-      {alert && state.status !== "saving" && (
-        <button type="button" className="link-button" onClick={remove}>Turn off this alert</button>
-      )}
+      {alert && state.status !== "saving" && <button type="button" className="link-button" onClick={remove}>Turn off this alert</button>}
     </form>
   );
 }
@@ -127,6 +119,7 @@ export default function Product() {
   const productId = Number(id);
   const demo = useDemo();
   const base = useBase();
+  const home = base || "/dashboard";
   const navigate = useNavigate();
   const [focus, setFocus] = useState(null);
   const [removing, setRemoving] = useState(false);
@@ -165,16 +158,19 @@ export default function Product() {
 
   if (data.status === "loading") {
     return (
-      <div className="page">
-        <div className="product-skeleton" />
+      <div className="pdp">
+        <div className="pdp-top">
+          <div className="skeleton" style={{ height: 480 }} />
+          <div className="skeleton" style={{ height: 480 }} />
+        </div>
       </div>
     );
   }
 
   if (data.status === "error" && !d) {
     return (
-      <div className="page">
-        <Link to={base || "/watchlist"} className="back"><ArrowLeft width={16} height={16} /> Watchlist</Link>
+      <div className="pdp">
+        <Link to={home} className="back"><ArrowLeft width={16} height={16} /> Dashboard</Link>
         <div className="notice notice-error" role="alert">
           {data.error}
           <button className="btn btn-sm btn-ghost" onClick={data.reload}>Try again</button>
@@ -184,15 +180,18 @@ export default function Product() {
   }
 
   const item = d.item;
+  const store = d.stores.find((s) => s.store_id === focusId) || best;
   const stat = d.stats.find((s) => s.store_id === focusId);
+  const verdict = verdictOf(stat);
   const target = d.alert?.target_price;
-  const atTarget = target && best && Number(best.price) <= Number(target);
+  const onSale = store?.promo_price && Number(store.promo_price) < Number(store.regular_price);
+  const stale = isStale(store?.observed_at);
 
   async function removeItem() {
     setRemoving(true);
     try {
       await api.untrack(productId, demo);
-      navigate(base || "/watchlist");
+      navigate(home);
     } catch (e) {
       setRemoveError(e.message);
       setRemoving(false);
@@ -200,94 +199,97 @@ export default function Product() {
   }
 
   return (
-    <div className="page">
-      <Link to={base || "/watchlist"} className="back"><ArrowLeft width={16} height={16} /> Watchlist</Link>
+    <div className="pdp">
+      <Link to={home} className="back"><ArrowLeft width={16} height={16} /> Dashboard</Link>
 
-      <section className="product-hero">
-        <Thumb src={item?.image_url} size={132} className="product-thumb" />
-        <div className="product-title">
-          <h1>{item?.name || "Product"}</h1>
-          <p>{[item?.brand, item?.size].filter(Boolean).join(", ")}</p>
-        </div>
-        <div className="product-best">
-          <span className="product-best-label">Best price today</span>
-          <strong className="num">{money(best?.price)}</strong>
-          <span>
-            {best ? storeName(best.city) : "No prices yet"}
-            {best?.promo_price && Number(best.promo_price) < Number(best.regular_price) && (
-              <>, on sale from <span className="num">{money(best.regular_price)}</span></>
-            )}
-          </span>
-          <span className={`pill ${isStale(best?.observed_at) ? "pill-stale" : atTarget ? "pill-good" : "pill-watch"}`}>
-            {atTarget && <span className="pill-dot" />}
-            {isStale(best?.observed_at) ? "Price may be out of date" : atTarget ? "At your target" : checkedLabel(best?.observed_at)}
-          </span>
-        </div>
-      </section>
+      <div className="pdp-top">
+        <section className="pdp-media" style={{ "--photo-bg": tintFor(productId) }} aria-label="Product photo">
+          <Photo src={item?.image_url} alt={item?.name || ""} tint={tintFor(productId)} className="pdp-photo" iconSize={72} />
+          {verdict && (
+            <span className={`pill pill-${verdict.kind} pdp-badge`}>
+              {verdict.kind === "good" && <span className="pill-dot" />}
+              {verdict.text}
+            </span>
+          )}
+          {target && (
+            <div className="pdp-target-chip">
+              <span className="muted">Your target</span>
+              <strong className="num">{money(target)}</strong>
+            </div>
+          )}
+        </section>
 
-      <div className="product-grid">
-        <section className="tray product-chart" aria-labelledby="history-title">
-          <div className="tray-head">
-            <h2 id="history-title">Price history</h2>
-            <div className="segmented store-switch" role="group" aria-label="Highlight a store">
-              {d.stores.map((s) => (
-                <button key={s.store_id} aria-pressed={s.store_id === focusId} onClick={() => setFocus(s.store_id)}>
-                  {s.city}
+        <section className="pdp-details" aria-labelledby="pdp-title">
+          <p className="pdp-brand">{[item?.brand, item?.size].filter(Boolean).join(", ")}</p>
+          <h1 id="pdp-title">{item?.name || "Product"}</h1>
+
+          <div className="pdp-price">
+            <strong className="num">{money(store?.price)}</strong>
+            {onSale && <s className="num">{money(store.regular_price)}</s>}
+          </div>
+          <p className="muted">
+            {store ? storeName(store.city) : "No prices yet"}
+            {store && <>, {stale ? "price may be out of date" : checkedLabel(store.observed_at).toLowerCase()}</>}
+          </p>
+
+          <div className="detail-group">
+            <span className="detail-label" id="store-label">Store</span>
+            <div className="store-pills" role="radiogroup" aria-labelledby="store-label">
+              {d.stores.map((s, i) => (
+                <button
+                  key={s.store_id}
+                  role="radio"
+                  aria-checked={s.store_id === focusId}
+                  className="store-pill"
+                  onClick={() => setFocus(s.store_id)}
+                >
+                  <span>{s.city}</span>
+                  <span className="num">{money(s.price)}</span>
+                  {i === 0 && <span className="store-pill-best">Lowest</span>}
                 </button>
               ))}
             </div>
           </div>
-          <div className="sheet product-chart-sheet">
-            {series.length ? (
-              <PriceLine
-                series={series}
-                target={target}
-                height={280}
-                label={`Price history at ${storeName(stat?.city)}${target ? `, with your ${money(target)} target` : ""}`}
-              />
-            ) : (
-              <p className="empty-inline">The first price check runs tomorrow morning. The chart fills in from there.</p>
-            )}
-            <Verdict stat={stat} />
+
+          <div className="detail-group">
+            <AlertForm
+              key={d.alert?.id ?? "none"}
+              productId={productId}
+              alert={d.alert}
+              best={best?.price}
+              demo={demo}
+              onSaved={(a) => data.setData((x) => ({ ...x, alert: a }))}
+              onDeleted={() => data.setData((x) => ({ ...x, alert: null }))}
+            />
           </div>
-        </section>
-
-        <div className="product-side">
-          <section className="tray">
-            <div className="sheet">
-              <AlertForm
-                key={d.alert?.id ?? "none"}
-                productId={productId}
-                alert={d.alert}
-                best={best?.price}
-                demo={demo}
-                onSaved={(a) => data.setData((x) => ({ ...x, alert: a }))}
-                onDeleted={() => data.setData((x) => ({ ...x, alert: null }))}
-              />
-            </div>
-          </section>
-
-          <section className="tray" aria-labelledby="stores-title">
-            <div className="tray-head">
-              <h2 id="stores-title">Every store, cheapest first</h2>
-            </div>
-            <ol className="sheet store-list">
-              {d.stores.map((s, i) => (
-                <li key={s.store_id} className={i === 0 ? "is-best" : ""}>
-                  <span>{storeName(s.city)}</span>
-                  {s.promo_price && Number(s.promo_price) < Number(s.regular_price) && <span className="pill pill-target">Sale</span>}
-                  <span className="num store-list-price">{money(s.price)}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
 
           <button className="btn btn-ghost remove-btn" onClick={removeItem} disabled={removing}>
-            <TrashIcon width={16} height={16} /> {removing ? "Removing…" : "Remove from watchlist"}
+            <TrashIcon width={16} height={16} /> {removing ? "Removing…" : "Remove from my list"}
           </button>
           {removeError && <p className="field-error" role="alert">{removeError}</p>}
-        </div>
+        </section>
       </div>
+
+      <section className="panel pdp-history" aria-labelledby="history-title">
+        <div className="panel-head">
+          <h2 id="history-title">Price history</h2>
+          <span className="muted">{storeName(store?.city)} highlighted, other stores in gray</span>
+        </div>
+        <div className="pdp-history-grid">
+          {series.length ? (
+            <PriceLine
+              series={series}
+              target={target}
+              height={300}
+              endLabel
+              label={`Price history at ${storeName(store?.city)}${target ? `, with your ${money(target)} target` : ""}`}
+            />
+          ) : (
+            <p className="empty-inline muted">The first price check runs tomorrow morning. The chart fills in from there.</p>
+          )}
+          {stat && <Range stat={stat} />}
+        </div>
+      </section>
     </div>
   );
 }

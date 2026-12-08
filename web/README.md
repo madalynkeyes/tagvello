@@ -23,9 +23,9 @@ With no `VITE_API_URL`, search returns labeled sample results. With no Cognito v
 
 | Route | What it is |
 |---|---|
-| `/` | Landing page with live Smith's search. Also finishes Google sign-in (`/?code=...`). |
-| `/watchlist` | Your tracked items, add products, filter to items at target. Needs sign-in. |
-| `/product/:id` | Price history step chart per store, 30-day verdict, price alert, store comparison. |
+| `/` | Landing page: phone hero, fanned product cards, live Smith's search. Also finishes Google sign-in (`/?code=...`). |
+| `/dashboard` | Best deal, savings tracker, product photo grid, alerts summary. The header search adds products. Needs sign-in. |
+| `/product/:id` | Big product photo, store picker, target price, price history step chart and 30-day range. |
 | `/alerts` | Every price alert, turn them off. |
 | `/demo`, `/demo/product/:id`, `/demo/alerts` | The same screens on labeled sample data, no sign-in. |
 
@@ -45,5 +45,5 @@ The Cognito app client must have **no client secret** for a browser app.
 
 ## Before the demo
 
-- Replace the placeholder logo in `src/components/Logo.jsx` and `public/favicon.svg` with the final mark.
+- The logo lives in `src/components/Logo.jsx` (SVG) and `public/favicon.svg`.
 - Landing-page charts use sample data on purpose (they're labeled). Product pages use real recorded prices once signed in.

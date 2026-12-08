@@ -1,73 +1,87 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Logo, { Mark } from "../components/Logo";
+import Photo from "../components/Photo";
 import PriceLine from "../components/PriceLine";
-import { BasketIcon, GoogleIcon, MailIcon, SearchIcon } from "../components/Icons";
+import { GoogleIcon, MailIcon, SearchIcon } from "../components/Icons";
 import { api, apiConfigured } from "../lib/api";
 import { authConfigured, finishSignIn, getSession, signIn } from "../lib/auth";
 import { money } from "../lib/format";
-import { sampleHistory, sampleStats, sampleStorePrices } from "../lib/sample";
+import { sampleHistory, sampleProducts, sampleStats, sampleStorePrices, sampleWatchlist } from "../lib/sample";
 import "./landing.css";
 
-const TARGET = 11.99;
-const heroHistory = sampleHistory(1);
-const heroSeries = [1, 2, 3, 4, 5].map((sid) => ({
-  key: sid,
-  label: heroHistory.find((p) => p.store_id === sid).city,
-  emphasis: sid === 2,
-  points: heroHistory.filter((p) => p.store_id === sid).map((p) => ({ t: p.observed_at, price: p.price })),
-}));
-const storeRows = sampleStorePrices(1);
-const eggStats = sampleStats(2).find((s) => s.city === "Orem");
-
 const PENDING_KEY = "tagvello.pendingTrack";
+const hero = sampleProducts[0];
+const heroStores = sampleStorePrices(1);
+const heroHistory = sampleHistory(1);
+const heroLine = [{
+  key: 1,
+  emphasis: true,
+  points: heroHistory.filter((p) => p.city === heroStores[0].city).map((p) => ({ t: p.observed_at, price: p.price })),
+}];
+const phoneItems = sampleWatchlist().slice(0, 4);
+const jamStats = sampleStats(2).find((s) => s.is_lowest_30d) || sampleStats(2)[0];
 
 function startTracking(navigate, krogerId) {
-  if (getSession()) {
-    if (krogerId) sessionStorage.setItem(PENDING_KEY, krogerId);
-    navigate("/watchlist");
-  } else if (authConfigured) {
-    if (krogerId) sessionStorage.setItem(PENDING_KEY, krogerId);
-    signIn("/watchlist");
-  } else {
-    navigate("/demo");
-  }
+  if (krogerId) sessionStorage.setItem(PENDING_KEY, krogerId);
+  if (getSession()) navigate("/dashboard");
+  else if (authConfigured) signIn("/dashboard");
+  else navigate("/demo");
 }
 
-function HeroSearch() {
+function Phone() {
+  return (
+    <div className="phone" aria-hidden="true">
+      <div className="phone-screen">
+        <div className="phone-notch" />
+        <div className="phone-push">
+          <Mark size={22} hole="#fff" />
+          <div>
+            <strong>Bacon dropped to {money(heroStores[0].price)}</strong>
+            <span>{heroStores[0].city} Smith's, under your {money(hero.target)} target</span>
+          </div>
+        </div>
+        <p className="phone-hello">Good morning</p>
+        <div className="phone-total">
+          <span>Under your targets today</span>
+          <strong className="num">4 items</strong>
+        </div>
+        <ul className="phone-list">
+          {phoneItems.map((it) => (
+            <li key={it.product_id}>
+              <Photo src={it.image_url} tint={sampleProducts.find((p) => p.product_id === it.product_id).tint} className="phone-thumb" iconSize={16} />
+              <span className="phone-name">{it.name.replace("Kroger ", "")}</span>
+              <span className="num phone-price">{money(it.best_price)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function LiveSearch() {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [state, setState] = useState({ status: "idle", results: [], error: "" });
-  const panel = useRef(null);
   const demo = !apiConfigured;
 
   async function run(term) {
     const query = term.trim();
     if (query.length < 2) {
-      setState({ status: "error", results: [], error: "Type at least two letters, like “eggs”." });
+      setState({ status: "error", results: [], error: "Type at least two letters, like “bacon”." });
       return;
     }
     setState({ status: "loading", results: [], error: "" });
     try {
-      const results = await api.search(query, demo);
-      setState({ status: "done", results: results.slice(0, 5), error: "" });
+      setState({ status: "done", results: (await api.search(query, demo)).slice(0, 4), error: "" });
     } catch (e) {
       setState({ status: "error", results: [], error: e.message });
     }
   }
 
-  useEffect(() => {
-    const close = (e) => {
-      if (e.key === "Escape") setState((s) => ({ ...s, status: "idle" }));
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, []);
-
-  const open = state.status !== "idle";
-
   return (
-    <div className="hero-search">
+    <div className="live-search">
       <form
         className="searchbar"
         role="search"
@@ -77,96 +91,31 @@ function HeroSearch() {
         }}
       >
         <SearchIcon className="searchbar-icon" />
-        <label htmlFor="hero-q" className="sr-only">Search Smith's products</label>
-        <input
-          id="hero-q"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Eggs, cheddar, Tide PODS…"
-          autoComplete="off"
-          aria-controls="hero-results"
-          aria-expanded={open}
-        />
+        <label htmlFor="live-q" className="sr-only">Search Smith's products</label>
+        <input id="live-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Smith's: bacon, jam, crackers…" autoComplete="off" />
         <button className="btn btn-primary" disabled={state.status === "loading"}>
-          {state.status === "loading" ? "Searching…" : "Search Smith's"}
+          {state.status === "loading" ? "Searching…" : "Search"}
         </button>
       </form>
-      <div className="try-row">
-        <span>Try</span>
-        {["eggs", "cheddar", "tide"].map((t) => (
-          <button
-            key={t}
-            type="button"
-            className="try-chip"
-            onClick={() => {
-              setQ(t);
-              run(t);
-            }}
-          >
-            {t}
-          </button>
-        ))}
+      <div aria-live="polite">
+        {state.status === "error" && <p className="results-msg">{state.error}</p>}
+        {state.status === "done" && state.results.length === 0 && (
+          <p className="results-msg">Smith's has nothing matching “{q}”. Try the product type, like “chips”.</p>
+        )}
+        {state.status === "done" && state.results.length > 0 && (
+          <div className="live-results">
+            {state.results.map((r) => (
+              <div className="live-result" key={r.kroger_product_id}>
+                <Photo src={r.image_url} className="live-result-photo" />
+                <strong>{r.name}</strong>
+                <span className="live-result-meta">{[r.size, money(r.price)].filter(Boolean).join(", ")}</span>
+                <button className="btn btn-quiet btn-sm" onClick={() => startTracking(navigate, r.kroger_product_id)}>Track this</button>
+              </div>
+            ))}
+          </div>
+        )}
+        {state.status === "done" && demo && <p className="results-foot">Sample results. Live prices appear once the site is connected to the API.</p>}
       </div>
-
-      {open && (
-        <div id="hero-results" className="results" ref={panel} aria-live="polite">
-          {state.status === "loading" && (
-            <div className="results-loading">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="results-skeleton" style={{ animationDelay: `${i * 90}ms` }} />
-              ))}
-            </div>
-          )}
-          {state.status === "error" && <p className="results-msg">{state.error}</p>}
-          {state.status === "done" && state.results.length === 0 && (
-            <p className="results-msg">Smith's has nothing matching “{q}”. Try a simpler word, like the product type.</p>
-          )}
-          {state.status === "done" &&
-            state.results.map((r) => {
-              const onSale = r.promo_price && Number(r.promo_price) < Number(r.regular_price);
-              return (
-                <div className="result" key={r.kroger_product_id}>
-                  <div className="thumb result-thumb">
-                    {r.image_url ? <img src={r.image_url} alt="" loading="lazy" /> : <BasketIcon width={22} height={22} />}
-                  </div>
-                  <div className="result-name">
-                    <strong>{r.name}</strong>
-                    <span>{[r.brand, r.size].filter(Boolean).join(", ")}</span>
-                  </div>
-                  <div className="result-price num">
-                    <strong>{money(r.price)}</strong>
-                    {onSale && <s>{money(r.regular_price)}</s>}
-                  </div>
-                  <button className="btn btn-quiet btn-sm" onClick={() => startTracking(navigate, r.kroger_product_id)}>
-                    Track
-                  </button>
-                </div>
-              );
-            })}
-          {state.status === "done" && demo && (
-            <p className="results-foot">Sample results. Live Smith's prices appear once the site is connected to the API.</p>
-          )}
-          {state.status === "done" && !demo && state.results.length > 0 && (
-            <p className="results-foot">Today's price at a nearby Smith's. Track an item to compare every store.</p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AlertSheet() {
-  return (
-    <div className="alert-sheet" role="img" aria-label="Example email: Tide PODS dropped to $10.99 at Orem Smith's, below your $11.99 target">
-      <div className="alert-sheet-top">
-        <span className="alert-sheet-icon"><Mark size={20} hole="#fff" /></span>
-        <span className="alert-sheet-from">Tagvello</span>
-        <span className="alert-sheet-time">6:02 am</span>
-      </div>
-      <p className="alert-sheet-subject">Tide PODS dropped to <span className="num">$10.99</span></p>
-      <p className="alert-sheet-body">
-        Orem Smith's is now <span className="num">$1.00</span> under your <span className="num">$11.99</span> target.
-      </p>
     </div>
   );
 }
@@ -177,7 +126,6 @@ export default function Landing() {
   const [signInError, setSignInError] = useState("");
   const session = getSession();
 
-  // Cognito sends people back to "/?code=..." after Google sign-in.
   useEffect(() => {
     const code = params.get("code");
     if (!code) return;
@@ -186,86 +134,120 @@ export default function Landing() {
       .catch((e) => setSignInError(e.message));
   }, [params, navigate]);
 
-  const maxPrice = Math.max(...storeRows.map((s) => Number(s.price)));
+  const maxPrice = Math.max(...heroStores.map((s) => Number(s.price)));
 
   return (
     <div className="landing">
-      <header className="site-header">
-        <Logo />
-        <nav aria-label="Site" className="site-nav">
-          <a href="#stores">Stores</a>
-          <a href="#sales">Sales</a>
-          <a href="#how">How it works</a>
-          <a href="#built">How it's built</a>
-        </nav>
-        <div className="site-actions">
+      <div className="hero-frame">
+        <header className="site-header">
+          <Logo hole="var(--panel)" />
+          <nav aria-label="Site" className="site-nav">
+            <a href="#products">Products</a>
+            <a href="#stores">Stores</a>
+            <a href="#sales">Sales</a>
+            <a href="#built">How it's built</a>
+          </nav>
           {session ? (
-            <Link className="btn btn-primary btn-sm" to="/watchlist">Your watchlist</Link>
+            <Link className="btn btn-primary btn-sm" to="/dashboard">Your dashboard</Link>
           ) : (
-            <>
-              <button className="btn btn-ghost btn-sm" onClick={() => startTracking(navigate)}>Sign in</button>
-              <Link className="btn btn-primary btn-sm" to="/demo">Try the demo</Link>
-            </>
+            <button className="btn btn-primary btn-sm" onClick={() => startTracking(navigate)}>Sign in</button>
           )}
-        </div>
-      </header>
+        </header>
 
-      {signInError && (
-        <div className="wrap"><p className="notice notice-error" role="alert">{signInError}</p></div>
-      )}
+        {signInError && <p className="notice notice-error hero-error" role="alert">{signInError}</p>}
 
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="wrap hero-copy">
-          <h1 id="hero-title">Buy it when the price is right.</h1>
-          <p className="hero-sub">
-            Tagvello checks every Smith's near you each morning and emails you the moment a price drops below
-            your target.
-          </p>
-          <HeroSearch />
-        </div>
-
-        <div className="hero-chart">
-          <div className="hero-chart-legend wrap">
-            <span className="legend-item legend-main">Orem Smith's</span>
-            <span className="legend-item">4 other stores</span>
-            <span className="legend-note">Sample prices for Tide PODS, 42 ct, over 8 weeks</span>
+        <section className="hero" aria-labelledby="hero-title">
+          <div className="hero-copy">
+            <h1 id="hero-title">Buy it when the price is <span>right.</span></h1>
+            <p className="hero-sub">
+              Tagvello tracks the groceries you buy at every Smith's near you, checks prices each morning, and
+              emails you the moment one drops below your target.
+            </p>
+            <div className="hero-actions">
+              <button className="btn btn-accent btn-lg" onClick={() => startTracking(navigate)}>
+                <span className="google-chip"><GoogleIcon width={14} height={14} /></span>
+                Sign in with Google
+              </button>
+              <Link className="btn btn-white btn-lg" to="/demo">Try the demo</Link>
+            </div>
+            <p className="hero-note">Free. No password to make.</p>
           </div>
-          <PriceLine
-            className="hero-line"
-            series={heroSeries}
-            target={TARGET}
-            height={280}
-            endLabel
-            animate
-            duration={2600}
-            label="Sample: Tide PODS price at Orem Smith's stepping down over 8 weeks from $15.49 to $10.99, crossing the $11.99 target"
-          />
-          <AlertSheet />
+
+          <div className="hero-stage">
+            <Phone />
+            <div className="float-card float-chart" aria-hidden="true">
+              <div className="float-head">
+                <Photo src={hero.image_url} tint={hero.tint} className="float-photo" iconSize={14} />
+                <div>
+                  <strong>Thick cut bacon</strong>
+                  <span>{heroStores[0].city} Smith's, 8 weeks</span>
+                </div>
+              </div>
+              <PriceLine series={heroLine} target={hero.target} height={110} showAxis={false} animate duration={1800} label="" />
+            </div>
+            <div className="float-card float-stores" aria-hidden="true">
+              <span className="float-label">Same bacon, today</span>
+              {heroStores.slice(0, 3).map((s, i) => (
+                <div key={s.store_id} className={i === 0 ? "is-best" : ""}>
+                  <span>{s.city}</span>
+                  <span className="num">{money(s.price)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section id="products" className="fan-section" aria-labelledby="fan-title">
+        <h2 id="fan-title">Track the groceries you buy every week.</h2>
+        <p className="section-sub">Save an item once. Tagvello records its price at each nearby store every morning, so you can see what it really costs.</p>
+        <div className="fan" role="list">
+          {sampleProducts.map((p, i) => {
+            const best = sampleStorePrices(p.product_id)[0];
+            const off = i - (sampleProducts.length - 1) / 2;
+            return (
+              <div
+                key={p.product_id}
+                role="listitem"
+                className="fan-card"
+                style={{ "--rot": `${off * 4.5}deg`, "--lift": `${Math.abs(off) * 14}px`, "--z": 10 - Math.round(Math.abs(off)) }}
+              >
+                <Photo src={p.image_url} alt={p.name} tint={p.tint} className="fan-photo" iconSize={40} />
+                <div className="fan-tag">
+                  <strong className="num">{money(best.price)}</strong>
+                  <span>{p.name.replace("Kroger ", "")}</span>
+                </div>
+              </div>
+            );
+          })}
+          <span className="fan-chip fan-chip-a">{heroStores[0].city}: lowest today</span>
+          <span className="fan-chip fan-chip-b">Lowest in 30 days</span>
         </div>
+        <LiveSearch />
       </section>
 
       <section id="stores" className="band wrap" aria-labelledby="stores-title">
         <div className="band-head">
           <h2 id="stores-title">One alert watches every store.</h2>
-          <p>
-            The same box of Tide can cost four dollars more two exits up I-15. Tagvello records each Smith's
-            separately and tells you which one to drive to.
-          </p>
+          <p>The same package can cost a dollar more two exits up I-15. Tagvello records each Smith's separately and tells you which one to drive to.</p>
         </div>
-        <div className="tray">
-          <div className="tray-head">
-            <h3>Tide PODS, 42 ct, this morning</h3>
-            <span className="pill pill-watch">Sample prices</span>
+        <div className="card store-card">
+          <div className="store-card-product">
+            <Photo src={hero.image_url} tint={hero.tint} className="store-card-photo" iconSize={44} />
+            <div>
+              <strong>Thick cut bacon, 24 oz</strong>
+              <span>This morning's prices</span>
+              <span className="pill pill-info">Sample prices</span>
+            </div>
           </div>
-          <ol className="sheet store-bars">
-            {storeRows.map((s, i) => (
+          <ol className="store-bars">
+            {heroStores.map((s, i) => (
               <li key={s.store_id} className={i === 0 ? "is-best" : ""}>
                 <span className="store-bars-name">{s.city} Smith's</span>
                 <span className="store-bars-track" aria-hidden="true">
                   <span style={{ width: `${(Number(s.price) / maxPrice) * 100}%` }} />
                 </span>
                 <span className="store-bars-price num">{money(s.price)}</span>
-                <span className="store-bars-tag">{i === 0 ? <span className="pill pill-good">Lowest</span> : null}</span>
               </li>
             ))}
           </ol>
@@ -275,70 +257,61 @@ export default function Landing() {
       <section id="sales" className="band wrap" aria-labelledby="sales-title">
         <div className="band-head">
           <h2 id="sales-title">Is that sale actually a sale?</h2>
-          <p>
-            Stores advertise the discount. Tagvello keeps the regular price and the sale price apart, then
-            compares today's price with everything it has recorded.
-          </p>
+          <p>Stores advertise the discount. Tagvello keeps the regular price and the sale price apart, then compares today's price with everything it has recorded.</p>
         </div>
         <div className="sale-pair">
-          <figure className="shelf-tag" aria-label="What the shelf says">
+          <figure className="card shelf-tag">
             <figcaption>What the shelf says</figcaption>
+            <Photo src={sampleProducts[1].image_url} tint={sampleProducts[1].tint} className="shelf-photo" iconSize={40} />
             <div className="shelf-tag-card">
               <span className="shelf-tag-flag">Sale</span>
-              <strong className="num">$3.49</strong>
-              <span className="num">Reg. $4.29</span>
-              <span>Large white eggs, 18 ct</span>
+              <strong className="num">{money(jamStats.price)}</strong>
+              <span className="num">Reg. {money(sampleProducts[1].regular)}. Raspberry jam, 18 oz</span>
             </div>
           </figure>
-          <figure className="verdict" aria-label="What the history says">
+          <figure className="card verdict-card">
             <figcaption>What the history says</figcaption>
-            <div className="verdict-card sheet">
-              <p className="verdict-line">
-                <span className="num">{Math.abs(Number(eggStats.pct_vs_avg))}%</span> below its 8-week average,
-                and the lowest price recorded at Orem.
-              </p>
-              <div className="range" aria-hidden="true">
-                <div className="range-track" />
-                <span className="range-mark range-low" style={{ left: "0%" }} />
-                <span className="range-mark range-avg" style={{ left: `${((eggStats.avg_30d - eggStats.low_30d) / (eggStats.high_30d - eggStats.low_30d)) * 100}%` }} />
-                <span className="range-now" style={{ left: "0%" }} />
-              </div>
-              <dl className="range-labels num">
-                <div><dt>Low</dt><dd>{money(eggStats.low_30d)}</dd></div>
-                <div><dt>Average</dt><dd>{money(eggStats.avg_30d)}</dd></div>
-                <div><dt>High</dt><dd>{money(eggStats.high_30d)}</dd></div>
-              </dl>
-              <p className="verdict-call"><span className="pill pill-good"><span className="pill-dot" />Good time to buy</span></p>
+            <p className="verdict-line">
+              <span className="num">{Math.abs(Number(jamStats.pct_vs_avg)).toFixed(0)}%</span> below its 8-week average at{" "}
+              {jamStats.city} Smith's, and the lowest price recorded there.
+            </p>
+            <div className="range" aria-hidden="true">
+              <div className="range-track" />
+              <span className="range-mark" style={{ left: `${((jamStats.avg_30d - jamStats.low_30d) / (jamStats.high_30d - jamStats.low_30d)) * 100}%` }} />
+              <span className="range-now" style={{ left: "0%" }} />
             </div>
+            <dl className="range-labels num">
+              <div><dt>Low</dt><dd>{money(jamStats.low_30d)}</dd></div>
+              <div><dt>Average</dt><dd>{money(jamStats.avg_30d)}</dd></div>
+              <div><dt>High</dt><dd>{money(jamStats.high_30d)}</dd></div>
+            </dl>
+            <span className="pill pill-good"><span className="pill-dot" />Good time to buy</span>
           </figure>
         </div>
       </section>
 
-      <section id="how" className="how wrap" aria-labelledby="how-title">
-        <h2 id="how-title" className="sr-only">How it works</h2>
-        <ol className="how-list">
-          <li>
-            <h3>Find it once.</h3>
-            <p>Search Smith's products and save the ones you buy. Sign in with Google, no password to make.</p>
-          </li>
-          <li>
-            <h3>Track it automatically.</h3>
-            <p>Every morning a background job records the price at each nearby store, even when the site is closed.</p>
-          </li>
-          <li>
-            <h3>Buy it when the price is right.</h3>
+      <section className="facts wrap" aria-labelledby="facts-title">
+        <h2 id="facts-title" className="sr-only">How it works</h2>
+        <div className="facts-panel">
+          <div className="fact">
+            <strong>Find it once.</strong>
+            <p>Search Smith's and save the things you buy. Sign in with Google, no password to make.</p>
+          </div>
+          <div className="fact">
+            <strong>Track it automatically.</strong>
+            <p>At 6:00 every morning, a background job records the price at each nearby store, even when the site is closed.</p>
+          </div>
+          <div className="fact fact-accent">
+            <strong>Buy it when the price is right.</strong>
             <p>Set a target. When any store reaches it, you get one email, not a daily stream of them.</p>
-          </li>
-        </ol>
+          </div>
+        </div>
       </section>
 
       <section id="built" className="band wrap" aria-labelledby="built-title">
         <div className="band-head">
           <h2 id="built-title">Real prices, from the store to your inbox.</h2>
-          <p>
-            A final project for BYU C S 452, Database Modeling Concepts. Every number on a product page is
-            computed in SQL from recorded prices.
-          </p>
+          <p>A final project for BYU C S 452, Database Modeling Concepts. Every number on a product page is computed in SQL from recorded prices.</p>
         </div>
         <div className="flow" role="list">
           {[
@@ -354,28 +327,27 @@ export default function Landing() {
             </div>
           ))}
         </div>
-        <p className="flow-note">
-          <MailIcon width={16} height={16} /> Price-drop emails go out through Amazon SES and link back to the product's page.
-        </p>
+        <p className="flow-note"><MailIcon width={16} height={16} /> Price-drop emails go out through Amazon SES and link back to the product's page.</p>
       </section>
 
       <section className="close wrap" aria-labelledby="close-title">
-        <h2 id="close-title">Start with one thing you buy every week.</h2>
-        <div className="close-actions">
-          <button className="btn btn-primary btn-lg" onClick={() => startTracking(navigate)}>
-            <GoogleIcon /> Sign in with Google
-          </button>
-          <Link className="btn btn-quiet btn-lg" to="/demo">Try the demo</Link>
+        <div className="close-panel">
+          <Mark size={56} hole="var(--ink)" />
+          <h2 id="close-title">Start with one thing you buy every week.</h2>
+          <div className="close-actions">
+            <button className="btn btn-accent btn-lg" onClick={() => startTracking(navigate)}>
+              <span className="google-chip"><GoogleIcon width={14} height={14} /></span>
+              Sign in with Google
+            </button>
+            <Link className="btn btn-white btn-lg" to="/demo">Try the demo</Link>
+          </div>
         </div>
       </section>
 
       <footer className="site-footer wrap">
         <Logo />
-        <p>
-          Built by Madalyn Keyes for BYU C S 452.{" "}
-          <a href="https://github.com/madalynkeyes/tagvello">Source on GitHub</a>
-        </p>
-        <p className="site-footer-note">Prices come from the Kroger Public API. Tagvello isn't affiliated with Kroger or Smith's.</p>
+        <p>Built by Madalyn Keyes for BYU C S 452. <a href="https://github.com/madalynkeyes/tagvello">Source on GitHub</a></p>
+        <p className="site-footer-note">Prices and product photos come from the Kroger Public API. Tagvello isn't affiliated with Kroger or Smith's.</p>
       </footer>
     </div>
   );
