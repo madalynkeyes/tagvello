@@ -85,6 +85,7 @@ CREATE TABLE users (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     cognito_sub  TEXT NOT NULL UNIQUE,             -- stable ID from Cognito / Google sign-in
     email        TEXT NOT NULL,
+    emails_enabled BOOLEAN NOT NULL DEFAULT true,     -- false = pause every price-drop email (profile page)
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

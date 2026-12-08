@@ -86,3 +86,19 @@ class AlertRule(BaseModel):
     target_price: Decimal
     enabled: bool
     created_at: datetime
+
+
+# --- profile ----------------------------------------------------------------------
+
+class Me(BaseModel):
+    """The signed-in user's profile page."""
+    email: str
+    created_at: datetime
+    emails_enabled: bool
+    items_tracked: int
+    alerts_on: int
+    emails_sent: int
+
+
+class MeSettings(BaseModel):
+    emails_enabled: bool

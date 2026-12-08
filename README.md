@@ -173,6 +173,7 @@ erDiagram
         uuid id PK
         text cognito_sub UK "Google login ID"
         text email
+        boolean emails_enabled "false = all emails paused"
         timestamptz created_at
     }
     WATCHLIST_ITEMS {
@@ -211,7 +212,7 @@ erDiagram
 |---|---|---|
 | 🏪 **What is being sold** | `products`, `retailers`, `stores`, `listings` | What is it, and where can I buy it? |
 | 💲 **Price data** | `price_observations`, `ingestion_runs` | What did it cost, and when did we check? |
-| 👤 **Users and intent** | `users`, `watchlist_items`, `alert_rules` | Who wants what, and at what price? |
+| 👤 **Users and intent** | `users`, `watchlist_items`, `alert_rules` | Who wants what, at what price, and do they want emails right now? |
 | 🔔 **Alert output** | `notification_events` | Who did we notify, and did the email send? |
 | 📱 *Later* | `device_tokens` | Phone push notifications for a future mobile app |
 
@@ -229,6 +230,7 @@ erDiagram
 | Users ↔ Products (through watchlist items) | Many to many | Bob watches cheddar and eggs, and many users can watch cheddar |
 | Watchlist item → Alert rule | One to one (optional) | "Email me when cheddar is under **$9.00**". Setting a new target replaces the old one |
 | Alert rule → Notification events | One to many | One email for each price drop that meets the rule |
+| User → Everything they own | Cascading delete | Deleting Bob's account removes his watchlist items, alert rules, and notification events. Products and price history stay, because they aren't tied to a user |
 | Price observation → Notification events | One to many | The **$8.49** price is the one that triggered Bob's email |
 
 ### Example: following one price drop through the database

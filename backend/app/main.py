@@ -16,7 +16,7 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from app.routers import alerts, products, watchlist  # noqa: E402
+from app.routers import alerts, me, products, watchlist  # noqa: E402
 
 app = FastAPI(
     title="Tagvello API",
@@ -35,6 +35,7 @@ app.add_middleware(
 app.include_router(products.router)
 app.include_router(watchlist.router)
 app.include_router(alerts.router)
+app.include_router(me.router)
 
 
 @app.get("/health", tags=["meta"])

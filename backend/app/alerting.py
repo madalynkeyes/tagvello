@@ -24,6 +24,9 @@ def create_alert_events(conn: psycopg.Connection, run_id: int) -> list[int]:
     """Create a 'pending' notification for every alert that should fire
     because of prices recorded in this run. Returns the new notification ids.
 
+    Skips users who paused emails on their profile page, so paused alerts
+    don't pile up and arrive all at once when they turn emails back on.
+
     Fires when this run's price is at or below the target AND either:
       - the previous price at that store was above the target (it just dropped), or
       - this alert has never notified for that store before.
@@ -47,11 +50,13 @@ def create_alert_events(conn: psycopg.Connection, run_id: int) -> list[int]:
             SELECT ar.id, h.observation_id
             FROM alert_rules ar
             JOIN watchlist_items wi ON ar.watchlist_item_id = wi.id
+            JOIN users u            ON wi.user_id = u.id
             JOIN listings l         ON wi.product_id = l.product_id
             JOIN history h          ON l.id = h.listing_id
             WHERE h.ingestion_run_id = %s
               AND ar.enabled
               AND wi.active
+              AND u.emails_enabled              -- skip users who paused all emails (profile page)
               AND h.price <= ar.target_price    -- price at or below the target
               AND (
                     h.prev_price > ar.target_price      -- the previous price was above the target
