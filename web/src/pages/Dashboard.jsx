@@ -16,7 +16,7 @@ function statusOf(item) {
   if (isStale(item.last_checked_at)) return { kind: "stale", text: "May be out of date" };
   if (item.target == null) return { kind: "watch", text: "No target" };
   const gap = Number(item.best_price) - Number(item.target);
-  if (gap <= 0) return { kind: "good", text: "At your target" };
+  if (gap <= 0) return { kind: "target", text: "At your target" };
   return { kind: "watch", text: `${money(gap)} to go` };
 }
 
@@ -75,28 +75,43 @@ function SearchResults({ q, demo, onAdded, onClose }) {
   );
 }
 
-function Lollipops({ items, base }) {
-  const below = items.map((i) => Math.max(0, -(i.pct ?? 0)));
-  const max = Math.max(...below, 1);
-  const min = Math.min(...below);
-  const best = items.reduce((a, b) => ((b.pct ?? 0) < (a?.pct ?? 0) ? b : a), null);
+// Column chart: how far today's best price is below each item's usual price.
+function SavingsChart({ items, base }) {
+  const vals = items.map((i) => -(i.pct ?? 0)); // positive = cheaper than usual
+  const top = Math.max(5, Math.ceil(Math.max(...vals, 0) / 5) * 5);
+  const ticks = [top, top / 2, 0];
+  const bestIdx = vals.indexOf(Math.max(...vals));
   return (
-    <div className="lolli" role="list" aria-label="How far each item is below its usual price">
-      {items.map((it) => {
-        const pct = it.pct ?? 0;
-        const v = Math.max(0, -pct);
-        const h = 18 + ((v - min) / (max - min || 1)) * 82;
-        const isBest = best && it.product_id === best.product_id && pct < 0;
-        return (
-          <Link role="listitem" to={`${base}/product/${it.product_id}`} key={it.product_id} className={`lolli-col ${isBest ? "is-best" : ""}`} aria-label={`${it.name}: ${Math.abs(pct).toFixed(0)}% ${pct <= 0 ? "below" : "above"} usual`}>
-            {isBest && <span className="lolli-tip num">−{Math.abs(pct).toFixed(0)}%</span>}
-            <span className="lolli-stem" style={{ height: `${h}%` }}>
-              <span className="lolli-dot" />
-            </span>
-            <Photo src={it.image_url} tint={tintFor(it.product_id)} className="lolli-photo" iconSize={14} />
-          </Link>
-        );
-      })}
+    <div className="chart" role="img" aria-label={items.map((it, i) => `${it.name}: ${Math.abs(vals[i]).toFixed(0)}% ${vals[i] >= 0 ? "below" : "above"} usual`).join("; ")}>
+      <div className="chart-axis" aria-hidden="true">
+        {ticks.map((t) => (
+          <span key={t} className="num">{t === 0 ? "0%" : `−${t % 1 ? t.toFixed(1) : t}%`}</span>
+        ))}
+      </div>
+      <div className="chart-plot">
+        {ticks.map((t) => (
+          <span key={t} className="chart-grid" style={{ bottom: `${(t / top) * 100}%` }} />
+        ))}
+        <div className="chart-cols">
+          {items.map((it, i) => {
+            const v = vals[i];
+            const h = v > 0 ? (v / top) * 100 : 4;
+            return (
+              <Link key={it.product_id} to={`${base}/product/${it.product_id}`} className={`chart-col ${i === bestIdx && v > 0 ? "is-best" : ""} ${v <= 0 ? "is-up" : ""}`} tabIndex={-1} aria-hidden="true">
+                <span className="chart-bar" style={{ height: `${h}%` }}>
+                  <span className="chart-val num">{v > 0 ? `−${v.toFixed(0)}%` : `+${Math.abs(v).toFixed(0)}%`}</span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+      <div />
+      <div className="chart-labels" aria-hidden="true">
+        {items.map((it) => (
+          <Photo key={it.product_id} src={it.image_url} tint={tintFor(it.product_id)} className="chart-thumb" iconSize={13} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -146,7 +161,7 @@ export default function Dashboard() {
 
   const items = useMemo(() => (data.data || []).map((it) => ({ ...it, status: statusOf(it) })), [data.data]);
   const featured = items.filter((i) => i.pct != null).sort((a, b) => a.pct - b.pct)[0];
-  const atTarget = items.filter((i) => i.status.kind === "good");
+  const atTarget = items.filter((i) => i.status.kind === "target");
   const watching = items.filter((i) => i.status.kind === "watch" && i.target != null);
   const noTarget = items.filter((i) => i.target == null);
   const savings = items.reduce((sum, i) => sum + (i.avg && i.best_price ? Math.max(0, i.avg - Number(i.best_price)) : 0), 0);
@@ -242,15 +257,15 @@ export default function Dashboard() {
 
             <section className="panel tracker" aria-labelledby="tracker-title">
               <div className="panel-head">
-                <h2 id="tracker-title">Price tracker</h2>
-                <span className="muted">vs. usual price</span>
+                <h2 id="tracker-title">Today vs. usual price</h2>
+                <span className="muted">30-day average, best store</span>
               </div>
               <div className="tracker-body">
                 <div className="tracker-big">
                   <strong className="num">{money(savings)}</strong>
                   <p className="muted">less than usual if you bought your whole list at today's best prices.</p>
                 </div>
-                <Lollipops items={items} base={base} />
+                <SavingsChart items={items} base={base} />
               </div>
             </section>
           </div>
@@ -278,7 +293,7 @@ export default function Dashboard() {
                       <div className="pcard-media">
                         <Photo src={it.image_url} alt={it.name} tint={tintFor(it.product_id)} className="pcard-photo" iconSize={40} />
                         <span className={`pill pill-${it.status.kind} pcard-status`}>
-                          {it.status.kind === "good" && <span className="pill-dot" />}
+                          {it.status.kind === "target" && <span className="pill-dot" />}
                           {it.status.text}
                         </span>
                         <Link to={`${base}/product/${it.product_id}`} className="btn btn-white pcard-cta">

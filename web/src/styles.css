@@ -312,6 +312,11 @@ input {
   color: var(--accent-ink);
 }
 
+.pill-hot {
+  background: var(--accent);
+  color: #fff;
+}
+
 .pill-info {
   background: var(--blue-wash);
   color: var(--blue-ink);

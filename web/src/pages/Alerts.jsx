@@ -96,7 +96,7 @@ export default function Alerts() {
                   <span className="num">{money(a.target_price)}</span>
                 </div>
                 <div className="item-status">
-                  <span className={`pill ${reached ? "pill-good" : "pill-watch"}`}>
+                  <span className={`pill ${reached ? "pill-hot" : "pill-watch"}`}>
                     {reached && <span className="pill-dot" />}
                     {best == null ? "Waiting for prices" : reached ? (a.enabled ? "Reached, email sent" : "At your target") : `${money(Number(best) - Number(a.target_price))} to go`}
                   </span>

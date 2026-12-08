@@ -158,7 +158,8 @@ export default function Product() {
       if (!byStore.has(p.store_id)) byStore.set(p.store_id, { key: p.store_id, label: p.city, points: [] });
       byStore.get(p.store_id).points.push({ t: p.observed_at, price: p.price });
     }
-    return [...byStore.values()].map((s) => ({ ...s, emphasis: s.key === focusId }));
+    // Only the selected store: the store buttons above switch between them.
+    return [...byStore.values()].filter((s) => s.key === focusId).map((s) => ({ ...s, emphasis: true }));
   }, [d, focusId]);
 
   if (data.status === "loading") {
@@ -277,15 +278,16 @@ export default function Product() {
       <section className="panel pdp-history" aria-labelledby="history-title">
         <div className="panel-head">
           <h2 id="history-title">Price history</h2>
-          <span className="muted">{storeName(store?.city)} highlighted, other stores in gray</span>
+          <span className="muted">{storeName(store?.city)}, last 8 weeks. Pick another store above to compare.</span>
         </div>
         <div className="pdp-history-grid">
           {series.length ? (
             <PriceLine
               series={series}
               target={target}
-              height={300}
+              height={280}
               endLabel
+              area
               label={`Price history at ${storeName(store?.city)}${target ? `, with your ${money(target)} target` : ""}`}
             />
           ) : (

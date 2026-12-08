@@ -14,6 +14,7 @@ export default function PriceLine({
   showAxis = true,
   label,
   endLabel = false,
+  area = false,
   className = "",
 }) {
   const id = useId().replace(/:/g, "");
@@ -55,7 +56,9 @@ export default function PriceLine({
         else d += ` H${x(p.t).toFixed(1)} V${y(p.v).toFixed(1)}`;
       });
       const last = pts.at(-1);
-      return { ...s, d, end: last ? { x: x(last.t), y: y(last.v), v: last.v } : null };
+      const first = pts[0];
+      const areaD = first ? `${d} V${(height - padB).toFixed(1)} H${x(first.t).toFixed(1)} Z` : "";
+      return { ...s, d, areaD, end: last ? { x: x(last.t), y: y(last.v), v: last.v } : null };
     });
 
     // 3–4 gridlines at round values
@@ -121,6 +124,7 @@ export default function PriceLine({
           .map((l) => (
             <path key={l.key} d={l.d} className="priceline-other" />
           ))}
+        {area && <path d={emph.areaD} className="priceline-area" />}
         <path d={emph.d} className="priceline-main" />
       </g>
 

@@ -330,7 +330,7 @@
   height: 70%;
 }
 
-/* tracker: big number + lollipops */
+/* tracker: big number + column chart */
 
 .tracker {
   display: flex;
@@ -340,9 +340,129 @@
 .tracker-body {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 20px;
   align-items: end;
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: 170px auto;
+  column-gap: 8px;
+  row-gap: 8px;
+}
+
+.chart-axis {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: 11px;
+  color: var(--stone);
+  margin: -7px 0;
+}
+
+.chart-plot {
+  position: relative;
+}
+
+.chart-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed #dde1e9;
+}
+
+.chart-grid:last-child {
+  border-top: 1.5px solid #cdd3df;
+}
+
+.chart-cols {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.chart-col {
+  position: relative;
+  flex: 1;
+  max-width: 30px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  text-decoration: none;
+}
+
+.chart-bar {
+  position: relative;
+  width: 100%;
+  min-height: 4px;
+  border-radius: 8px 8px 3px 3px;
+  background: var(--blue);
+  transition: filter 200ms ease;
+  transform-origin: bottom;
+  animation: bar-grow 700ms var(--ease-out) both;
+}
+
+.chart-col:nth-child(2) .chart-bar { animation-delay: 50ms; }
+.chart-col:nth-child(3) .chart-bar { animation-delay: 100ms; }
+.chart-col:nth-child(4) .chart-bar { animation-delay: 150ms; }
+.chart-col:nth-child(5) .chart-bar { animation-delay: 200ms; }
+.chart-col:nth-child(6) .chart-bar { animation-delay: 250ms; }
+
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0.05);
+  }
+}
+
+.chart-col:hover .chart-bar {
+  filter: brightness(0.92);
+}
+
+.chart-col.is-best .chart-bar {
+  background: var(--accent);
+}
+
+.chart-col.is-up .chart-bar {
+  background: #c7cddb;
+}
+
+.chart-val {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.chart-col.is-best .chart-val {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.chart-labels {
+  display: flex;
+  justify-content: space-around;
+  gap: 8px;
+}
+
+.chart-thumb {
+  flex: 1;
+  max-width: 30px;
+  aspect-ratio: 1;
+  border-radius: 50%;
 }
 
 .tracker-big strong {
@@ -359,76 +479,6 @@
   max-width: 18ch;
 }
 
-.lolli {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 6px;
-  height: 170px;
-}
-
-.lolli-col {
-  position: relative;
-  flex: 1;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  padding-top: 34px;
-  border-radius: 999px;
-  text-decoration: none;
-  transition: background-color 200ms var(--ease-out);
-}
-
-.lolli-col:hover,
-.lolli-col.is-best {
-  background: var(--soft);
-}
-
-.lolli-stem {
-  position: relative;
-  width: 2px;
-  background: #cdd3df;
-  border-radius: 2px;
-}
-
-.lolli-dot {
-  position: absolute;
-  top: -5px;
-  left: -4px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--blue);
-}
-
-.lolli-col.is-best .lolli-stem {
-  background: var(--ink);
-}
-
-.lolli-col.is-best .lolli-dot {
-  background: var(--accent);
-}
-
-.lolli-tip {
-  position: absolute;
-  top: 6px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.lolli-photo {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  flex: none;
-}
 
 /* ---------- products grid ---------- */
 
@@ -506,6 +556,12 @@
 
 .pcard-status.pill-watch {
   background: var(--white);
+}
+
+.pcard-status.pill-target {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 6px 14px -6px rgba(232, 73, 44, 0.6);
 }
 
 .pcard-cta {
@@ -750,7 +806,8 @@
 
 .pdp-media {
   position: relative;
-  min-height: 440px;
+  min-height: 0;
+  height: clamp(340px, calc(100vh - 230px), 560px);
   border-radius: 32px;
   background: var(--photo-bg, var(--white));
   overflow: hidden;
@@ -759,14 +816,14 @@
 }
 
 .pdp-photo {
-  width: 78%;
-  aspect-ratio: 1;
+  width: 100%;
+  height: 100%;
   background: transparent;
 }
 
 .pdp-photo img {
-  width: 88%;
-  height: 88%;
+  width: 72%;
+  height: 72%;
   filter: drop-shadow(0 30px 30px rgba(29, 34, 50, 0.18));
 }
 
@@ -800,8 +857,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  padding: 28px;
+  gap: 6px;
+  padding: 24px 26px;
   border-radius: 32px;
   background: var(--white);
 }
@@ -813,7 +870,7 @@
 }
 
 .pdp-details h1 {
-  font-size: clamp(1.9rem, 3vw, 2.6rem);
+  font-size: clamp(1.6rem, 2.4vw, 2.1rem);
   line-height: 1.05;
   letter-spacing: -0.035em;
   font-weight: 560;
@@ -828,7 +885,7 @@
 }
 
 .pdp-price strong {
-  font-size: clamp(2.6rem, 4.2vw, 3.5rem);
+  font-size: clamp(2.3rem, 3.4vw, 3rem);
   line-height: 1;
   letter-spacing: -0.045em;
   font-weight: 600;
@@ -843,9 +900,9 @@
   align-self: stretch;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
-  padding-top: 18px;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
 
@@ -866,10 +923,10 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  min-width: 112px;
-  padding: 10px 14px;
+  min-width: 92px;
+  padding: 7px 12px;
   border: 1.5px solid var(--line);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--white);
   font-size: 13px;
   color: var(--stone);
@@ -878,7 +935,7 @@
 }
 
 .store-pill .num {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--ink);
 }
@@ -926,7 +983,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 52px;
+  height: 46px;
   padding: 0 18px;
   border: 1.5px solid var(--line);
   border-radius: 999px;
@@ -986,6 +1043,10 @@
 
 .link-button:hover {
   color: var(--ink);
+}
+
+.pdp-details .target-row .btn-lg {
+  height: 46px;
 }
 
 .remove-btn {
@@ -1124,7 +1185,7 @@
     align-items: start;
   }
   .pdp-media {
-    min-height: 380px;
+    height: 360px;
   }
 }
 
@@ -1201,9 +1262,7 @@
   .tracker-body {
     grid-template-columns: 1fr;
   }
-  .lolli {
-    height: 180px;
-  }
+
   .product-grid-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
@@ -1391,12 +1450,12 @@
 
 .seg-good,
 .dot-good {
-  background: var(--green);
+  background: var(--accent);
 }
 
 .seg-watch,
 .dot-watch {
-  background: var(--accent);
+  background: var(--blue);
 }
 
 .seg-none,
