@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
 import Photo from "../components/Photo";
-import { BellIcon, CheckIcon, PlusIcon, StoreIcon } from "../components/Icons";
+import { PlusIcon } from "../components/Icons";
+import NotifyToggle from "../components/NotifyToggle";
 import { api } from "../lib/api";
 import { checkedLabel, isStale, money, storeName } from "../lib/format";
 import { tintFor } from "../lib/sample";
@@ -110,13 +111,15 @@ export default function Dashboard() {
 
   const data = useLoad(async () => {
     const [items, alerts] = await Promise.all([api.watchlist(demo), api.alerts(demo)]);
-    const targets = Object.fromEntries(alerts.filter((a) => a.enabled).map((a) => [a.product_id, a.target_price]));
+    const byProduct = Object.fromEntries(alerts.map((a) => [a.product_id, a]));
     const stats = await Promise.all(items.map((it) => api.stats(it.product_id, demo).catch(() => [])));
     return items.map((it, i) => {
       const s = stats[i].find((x) => x.city === it.best_store) || stats[i][0];
       return {
         ...it,
-        target: targets[it.product_id] ?? null,
+        target: byProduct[it.product_id]?.target_price ?? null,
+        alertId: byProduct[it.product_id]?.id ?? null,
+        notify: byProduct[it.product_id]?.enabled ?? false,
         pct: s ? Number(s.pct_vs_avg) : null,
         avg: s ? Number(s.avg_30d) : null,
         lowest: s?.is_lowest_30d ?? false,
@@ -148,7 +151,23 @@ export default function Dashboard() {
   const noTarget = items.filter((i) => i.target == null);
   const savings = items.reduce((sum, i) => sum + (i.avg && i.best_price ? Math.max(0, i.avg - Number(i.best_price)) : 0), 0);
   const lastChecked = items.map((i) => i.last_checked_at).filter(Boolean).sort().at(-1);
-  const shown = filter === "good" ? atTarget : items;
+  const shown = { all: items, good: atTarget, watch: watching, none: noTarget }[filter] || items;
+  const [busyAlert, setBusyAlert] = useState(null);
+
+  async function toggleNotify(it) {
+    const next = !it.notify;
+    setBusyAlert(it.alertId);
+    data.setData((list) => list.map((x) => (x.product_id === it.product_id ? { ...x, notify: next } : x)));
+    try {
+      await api.setNotify(it.alertId, next, demo);
+      setToast(next ? `Emails on for ${it.name.replace(/^Kroger /, "")}.` : `Emails off for ${it.name.replace(/^Kroger /, "")}. Your target is kept.`);
+    } catch (e) {
+      data.setData((list) => list.map((x) => (x.product_id === it.product_id ? { ...x, notify: !next } : x)));
+      setToast(e.message);
+    } finally {
+      setBusyAlert(null);
+    }
+  }
 
   if (data.status === "loading") {
     return (
@@ -243,10 +262,15 @@ export default function Dashboard() {
                 <div className="segmented" role="group" aria-label="Filter products">
                   <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All {items.length}</button>
                   <button aria-pressed={filter === "good"} onClick={() => setFilter("good")}>At target {atTarget.length}</button>
+                  {(filter === "watch" || filter === "none") && (
+                    <button aria-pressed="true" onClick={() => setFilter("all")}>
+                      {filter === "watch" ? "Above target" : "No target"} {shown.length} ×
+                    </button>
+                  )}
                 </div>
               </div>
               {shown.length === 0 ? (
-                <p className="panel muted empty-inline">Nothing is at your target yet. You'll get an email the morning one gets there.</p>
+                <p className="panel muted empty-inline">{filter === "none" ? "Every item has a target." : "Nothing here yet. You'll get an email the morning an item reaches your target."}</p>
               ) : (
                 <div className="product-grid-cards">
                   {shown.map((it) => (
@@ -275,27 +299,35 @@ export default function Dashboard() {
             </section>
 
             <aside className="dash-side">
-              <section className="panel" aria-labelledby="status-title">
-                <div className="panel-head">
-                  <h2 id="status-title">Where things stand</h2>
+              <section className="panel glance" aria-labelledby="glance-title">
+                <h2 id="glance-title" className="sr-only">Your list at a glance</h2>
+                <p className="glance-big">
+                  <strong className="num">{atTarget.length}</strong>
+                  <span>of {items.length} items are at your target price</span>
+                </p>
+                <div className="glance-bar" aria-hidden="true">
+                  {atTarget.length > 0 && <span className="seg-good" style={{ flex: atTarget.length }} />}
+                  {watching.length > 0 && <span className="seg-watch" style={{ flex: watching.length }} />}
+                  {noTarget.length > 0 && <span className="seg-none" style={{ flex: noTarget.length }} />}
                 </div>
-                <div className="ticks-group">
+                <ul className="glance-legend">
                   {[
-                    ["At target", atTarget.length, "good"],
-                    ["Watching", watching.length, "accent"],
-                    ["No target", noTarget.length, "muted"],
-                  ].map(([label, n, kind]) => (
-                    <div key={label} className={`ticks ticks-${kind}`}>
-                      <span className="muted">{label}</span>
-                      <strong className="num">{n}</strong>
-                      <span className="ticks-bars" aria-hidden="true">
-                        {Array.from({ length: Math.max(items.length, 1) }).map((_, i) => (
-                          <span key={i} className={i < n ? "on" : ""} />
-                        ))}
-                      </span>
-                    </div>
+                    ["good", "At target", "Good time to buy", atTarget.length],
+                    ["watch", "Above target", "Waiting for a drop", watching.length],
+                    ["none", "No target set", "Set one to get emails", noTarget.length],
+                  ].map(([key, label, hint, n]) => (
+                    <li key={key}>
+                      <button className={`glance-row ${filter === key ? "is-on" : ""}`} onClick={() => setFilter(filter === key ? "all" : key)} aria-pressed={filter === key}>
+                        <span className={`glance-dot dot-${key}`} />
+                        <span className="glance-text">
+                          <strong>{label}</strong>
+                          <span>{hint}</span>
+                        </span>
+                        <span className="num glance-n">{n}</span>
+                      </button>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </section>
 
               <section className="panel" aria-labelledby="alerts-title">
@@ -304,22 +336,17 @@ export default function Dashboard() {
                   <Link to={`${base}/alerts`} className="see-all">See all</Link>
                 </div>
                 <ul className="mini-alerts">
-                  {items.filter((i) => i.target).slice(0, 4).map((it) => (
-                    <li key={it.product_id}>
-                      <span className={`mini-icon ${it.status.kind === "good" ? "is-good" : ""}`}>
-                        {it.status.kind === "good" ? <CheckIcon width={16} height={16} /> : <BellIcon width={16} height={16} />}
-                      </span>
+                  {items.filter((i) => i.alertId).slice(0, 5).map((it) => (
+                    <li key={it.product_id} className={it.notify ? "" : "is-off"}>
+                      <NotifyToggle on={it.notify} busy={busyAlert === it.alertId} onToggle={() => toggleNotify(it)} label={it.name} />
                       <Link to={`${base}/product/${it.product_id}`}>{it.name.replace(/^Kroger /, "")}</Link>
                       <span className="num muted">{money(it.target)}</span>
                     </li>
                   ))}
-                  {noTarget.length > 0 && (
-                    <li className="mini-hint">
-                      <span className="mini-icon"><StoreIcon width={16} height={16} /></span>
-                      <span className="muted">{noTarget.length} {noTarget.length === 1 ? "item has" : "items have"} no target yet</span>
-                    </li>
-                  )}
                 </ul>
+                {noTarget.length > 0 && (
+                  <p className="mini-hint muted">{noTarget.length} {noTarget.length === 1 ? "item has" : "items have"} no target yet.</p>
+                )}
               </section>
             </aside>
           </div>

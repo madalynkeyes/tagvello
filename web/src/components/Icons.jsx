@@ -16,6 +16,9 @@ export const SearchIcon = (p) => (
 export const BellIcon = (p) => (
   <svg {...base} {...p}><path d="M6 15.5V11a6 6 0 0 1 12 0v4.5l1.5 2H4.5z" /><path d="M10 20.5h4" /></svg>
 );
+export const BellFilledIcon = (p) => (
+  <svg {...base} {...p}><path d="M6 15.5V11a6 6 0 0 1 12 0v4.5l1.5 2H4.5z" fill="currentColor" /><path d="M10 20.5h4" /></svg>
+);
 export const StoreIcon = (p) => (
   <svg {...base} {...p}><path d="M4 9.5 5.5 4h13L20 9.5" /><path d="M4 9.5h16a0 0 0 0 1 0 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-6 0" /><path d="M5.5 12v8h13v-8" /><path d="M10 20v-4.5h4V20" /></svg>
 );

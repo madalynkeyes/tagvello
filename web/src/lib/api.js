@@ -70,5 +70,9 @@ export const api = {
     demo
       ? wait(350).then(() => ({ id: 99, product_id: id, target_price: String(target), enabled: true, created_at: new Date().toISOString() }))
       : request(`/watchlist/${id}/alerts`, { method: "POST", body: { target_price: Number(target).toFixed(2) } }),
+  setNotify: (alertId, enabled, demo) =>
+    demo
+      ? wait(250).then(() => ({ id: alertId, enabled }))
+      : request(`/alerts/${alertId}/enabled`, { method: "POST", body: { enabled } }),
   deleteAlert: (alertId, demo) => (demo ? wait(250).then(() => null) : request(`/alerts/${alertId}`, { method: "DELETE" })),
 };

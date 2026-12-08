@@ -76,6 +76,10 @@ class AlertCreate(BaseModel):
     target_price: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
 
 
+class AlertToggle(BaseModel):
+    enabled: bool
+
+
 class AlertRule(BaseModel):
     id: int
     product_id: int

@@ -118,7 +118,7 @@ export function sampleAlerts() {
     id: i + 1,
     product_id: p.product_id,
     target_price: String(p.target),
-    enabled: true,
+    enabled: p.product_id !== 5,
     created_at: daysAgo(40 - i * 6),
   }));
 }

@@ -265,3 +265,47 @@ def test_users_only_remove_their_own_items(client,fake_kroger,store_ids,login_as
 
     
     
+
+
+# ==========================================
+# POST /alerts/{id}/enabled Tests
+# ==========================================
+
+def _item_with_alert(client, fake_kroger, store_ids, target="3.50"):
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    product_id = client.post("/watchlist", json={"kroger_product_id": "0001"}).json()["product_id"]
+    alert = client.post(f"/watchlist/{product_id}/alerts", json={"target_price": target}).json()
+    return product_id, alert
+
+
+def test_turning_alert_off_keeps_its_target(client, fake_kroger, store_ids):
+    product_id, alert = _item_with_alert(client, fake_kroger, store_ids)
+
+    response = client.post(f"/alerts/{alert['id']}/enabled", json={"enabled": False})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["enabled"] is False
+    assert body["target_price"] == "3.50"
+    assert body["product_id"] == product_id
+    listed = client.get("/alerts").json()
+    assert [a["enabled"] for a in listed] == [False]
+
+
+def test_turning_alert_back_on(client, fake_kroger, store_ids):
+    _, alert = _item_with_alert(client, fake_kroger, store_ids)
+    client.post(f"/alerts/{alert['id']}/enabled", json={"enabled": False})
+
+    response = client.post(f"/alerts/{alert['id']}/enabled", json={"enabled": True})
+
+    assert response.status_code == 200
+    assert response.json()["enabled"] is True
+
+
+def test_cannot_toggle_someone_elses_alert(client, fake_kroger, store_ids, login_as):
+    _, alert = _item_with_alert(client, fake_kroger, store_ids)
+
+    login_as("bob")
+    response = client.post(f"/alerts/{alert['id']}/enabled", json={"enabled": False})
+
+    assert response.status_code == 404

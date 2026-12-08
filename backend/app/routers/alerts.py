@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.auth import get_current_user
 from app.db import get_conn
-from app.schemas import AlertCreate, AlertRule
+from app.schemas import AlertCreate, AlertRule, AlertToggle
 
 router = APIRouter(tags=["alerts"])
 
@@ -62,6 +62,34 @@ def create_alert(
         """,(watchlist_item["id"],body.target_price)
     ).fetchone()
     alert["product_id"]=product_id
+    return alert
+
+
+# turn an alert's emails on or off without losing its target price
+# (POST rather than PATCH so the API Gateway CORS settings don't need to change)
+@router.post("/alerts/{alert_id}/enabled", response_model=AlertRule)
+def set_alert_enabled(
+    alert_id: int,
+    body: AlertToggle,
+    user: dict = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_conn),
+):
+    """Notifications on (enabled) or off for one of the user's alert rules."""
+    alert = conn.execute(
+        """
+        UPDATE alert_rules ar
+        SET enabled = %s
+        FROM watchlist_items wi
+        WHERE ar.watchlist_item_id = wi.id
+            AND ar.id = %s
+            AND wi.user_id = %s
+            AND wi.active = true
+        RETURNING ar.id, ar.target_price, ar.enabled, ar.created_at, wi.product_id
+        """,
+        (body.enabled, alert_id, user["id"]),
+    ).fetchone()
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found")
     return alert
 
 

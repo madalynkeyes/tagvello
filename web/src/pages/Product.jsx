@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { checkedLabel, isStale, money, storeName } from "../lib/format";
 import { tintFor } from "../lib/sample";
 import useLoad from "../lib/useLoad";
+import NotifyToggle from "../components/NotifyToggle";
 
 function verdictOf(stat) {
   if (!stat) return null;
@@ -49,7 +50,7 @@ function Range({ stat }) {
   );
 }
 
-function AlertForm({ productId, alert, best, demo, onSaved, onDeleted }) {
+function AlertForm({ productId, alert, best, demo, onSaved }) {
   const [value, setValue] = useState(alert ? Number(alert.target_price).toFixed(2) : "");
   const [state, setState] = useState({ status: "idle", error: "" });
 
@@ -69,14 +70,13 @@ function AlertForm({ productId, alert, best, demo, onSaved, onDeleted }) {
     }
   }
 
-  async function remove() {
-    setState({ status: "saving", error: "" });
+  async function toggle() {
+    const next = !alert.enabled;
+    onSaved({ ...alert, enabled: next });
     try {
-      await api.deleteAlert(alert.id, demo);
-      onDeleted();
-      setValue("");
-      setState({ status: "idle", error: "" });
+      await api.setNotify(alert.id, next, demo);
     } catch (err) {
+      onSaved({ ...alert, enabled: !next });
       setState({ status: "error", error: err.message });
     }
   }
@@ -109,7 +109,12 @@ function AlertForm({ productId, alert, best, demo, onSaved, onDeleted }) {
       {state.status !== "error" && state.status !== "saved" && (
         <p id="target-help" className="muted small">One email when it gets there, then again only if it rises and drops back.</p>
       )}
-      {alert && state.status !== "saving" && <button type="button" className="link-button" onClick={remove}>Turn off this alert</button>}
+      {alert && (
+        <div className="notify-row">
+          <NotifyToggle on={alert.enabled} onToggle={toggle} />
+          <span>{alert.enabled ? "Email notifications are on" : "Email notifications are off. Your target is kept."}</span>
+        </div>
+      )}
     </form>
   );
 }
@@ -135,7 +140,7 @@ export default function Product() {
     ]);
     return {
       item: items.find((i) => i.product_id === productId),
-      alert: alerts.find((a) => a.product_id === productId && a.enabled) || null,
+      alert: alerts.find((a) => a.product_id === productId) || null,
       stores,
       history,
       stats,
@@ -211,7 +216,7 @@ export default function Product() {
               {verdict.text}
             </span>
           )}
-          {target && (
+          {target && d.alert?.enabled && (
             <div className="pdp-target-chip">
               <span className="muted">Your target</span>
               <strong className="num">{money(target)}</strong>
@@ -259,7 +264,6 @@ export default function Product() {
               best={best?.price}
               demo={demo}
               onSaved={(a) => data.setData((x) => ({ ...x, alert: a }))}
-              onDeleted={() => data.setData((x) => ({ ...x, alert: null }))}
             />
           </div>
 
