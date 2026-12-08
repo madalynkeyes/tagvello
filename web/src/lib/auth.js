@@ -45,7 +45,12 @@ export function getSession() {
   }
 }
 
+// Set while the browser is leaving for Cognito's logout page. Without it, a re-render
+// or a 401 in that moment sees "no token" and starts a sign-in back to the same page.
+let signingOut = false;
+
 export async function signIn(next = "/dashboard") {
+  if (signingOut) return;
   if (!authConfigured) throw new Error("Sign-in isn't set up yet. Add the Cognito settings to web/.env.local.");
   const verifier = randomString();
   const challenge = base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
@@ -87,7 +92,9 @@ export async function finishSignIn(code) {
 }
 
 export function signOut() {
+  signingOut = true;
   localStorage.removeItem(TOKENS_KEY);
+  sessionStorage.removeItem(NEXT_KEY);
   if (authConfigured) {
     const params = new URLSearchParams({ client_id: CLIENT_ID, logout_uri: REDIRECT });
     window.location.assign(`${DOMAIN}/logout?${params}`);
