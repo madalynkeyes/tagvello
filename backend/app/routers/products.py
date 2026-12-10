@@ -113,7 +113,9 @@ def deal_stats(product_id: int, conn: psycopg.Connection = Depends(get_conn)):
             SELECT DISTINCT ON (listing_id)
             listing_id,
             COALESCE(promo_price, regular_price) AS price,
-            observed_at
+            observed_at,
+            regular_price,
+            promo_price
             FROM price_observations
             ORDER BY listing_id, observed_at DESC                                 
         ),
@@ -123,12 +125,15 @@ def deal_stats(product_id: int, conn: psycopg.Connection = Depends(get_conn)):
                 min(COALESCE(promo_price,regular_price))            AS low_30d,
                 max(COALESCE(promo_price,regular_price))            AS high_30d,
                 avg(COALESCE(promo_price,regular_price))            AS avg_raw,   
-                round(avg(COALESCE(promo_price,regular_price)), 2)  AS avg_30d   
+                round(avg(COALESCE(promo_price,regular_price)), 2)  AS avg_30d,
+                COUNT(*) AS n_obs,
+                min(observed_at) AS first_seen   
             FROM price_observations
             WHERE observed_at > (NOW() - INTERVAL '30 days')   
             GROUP BY listing_id
-        )
-        SELECT
+        ),
+        scored AS (
+            SELECT
             s.city,
             s.id AS store_id,
             latest.price,
@@ -136,12 +141,28 @@ def deal_stats(product_id: int, conn: psycopg.Connection = Depends(get_conn)):
             stats.low_30d,
             stats.high_30d,
             round((latest.price - stats.avg_raw) / stats.avg_raw * 100, 1)   AS pct_vs_avg,
-            latest.price <= stats.low_30d AND stats.low_30d < stats.high_30d  AS is_lowest_30d
-        FROM latest
-        JOIN stats      ON latest.listing_id = stats.listing_id
-        JOIN listings l ON stats.listing_id = l.id
-        JOIN stores s   ON l.store_id = s.id
-        WHERE l.product_id = %s
-        ORDER BY pct_vs_avg
+            latest.price <= stats.low_30d AND stats.low_30d < stats.high_30d  AS is_lowest_30d,
+            latest.regular_price,
+            latest.promo_price,
+            stats.n_obs,
+            stats.first_seen,
+            (latest.promo_price IS NOT NULL AND latest.promo_price < latest.regular_price) AS on_sale
+            FROM latest
+            JOIN stats      ON latest.listing_id = stats.listing_id
+            JOIN listings l ON stats.listing_id = l.id
+            JOIN stores s   ON l.store_id = s.id
+            WHERE l.product_id = %s
+        )
+        SELECT 
+            *,
+            CASE
+                WHEN n_obs < 3 OR first_seen > now() - interval '7 days' THEN 'not_enough_data'
+                WHEN is_lowest_30d OR pct_vs_avg <= -5                   THEN 'buy'
+                WHEN on_sale AND pct_vs_avg > -2                         THEN 'fake_sale'
+                WHEN pct_vs_avg >= 5                                     THEN 'wait'
+                ELSE 'fair'
+            END AS recommendation
+        FROM scored
+        ORDER BY pct_vs_avg;
     """, (product_id,)
     ).fetchall()

@@ -51,6 +51,12 @@ class DealStats(BaseModel):
     high_30d: Decimal
     pct_vs_avg: Decimal
     is_lowest_30d: bool
+    regular_price: Decimal
+    promo_price: Decimal | None
+    on_sale: bool
+    n_obs: int
+    first_seen: datetime
+    recommendation: str
 
 
 # --- watchlist ------------------------------------------------------------------
