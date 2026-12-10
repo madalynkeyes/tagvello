@@ -1643,3 +1643,14 @@
     transform: none;
   }
 }
+
+/* Small phones: let the crossed-out price wrap instead of hitting the card edge. */
+@media (max-width: 420px) {
+  .sale-price {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .sale-price strong {
+    font-size: 2.1rem;
+  }
+}

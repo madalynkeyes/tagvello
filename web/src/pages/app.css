@@ -2409,3 +2409,16 @@
     white-space: normal;
   }
 }
+
+/* Three nav links need tighter pills on small phones. */
+@media (max-width: 420px) {
+  .app-nav {
+    gap: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .app-nav a {
+    padding: 0 11px;
+    font-size: 14.5px;
+  }
+}
