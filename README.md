@@ -4,13 +4,15 @@
 
 Tagvello is a web app that tracks the prices of products you want across different stores, records how those prices change over time, and emails you when a price drops below your target.
 
-![Status](https://img.shields.io/badge/status-initial%20design-yellow)
+![Status](https://img.shields.io/badge/status-live-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Web-blue)
 ![Backend](https://img.shields.io/badge/backend-FastAPI-009688)
 ![Database](https://img.shields.io/badge/database-PostgreSQL-336791)
 ![Cloud](https://img.shields.io/badge/cloud-AWS-FF9900)
 
-> 🚧 **Status:** Initial design. Final project for BYU C S 452 (Database Modeling Concepts). Progress and hours are tracked in [`PROJECT_LOG.md`](PROJECT_LOG.md).
+> ✅ **Status:** Live at **https://dcon3r5vx9tzi.cloudfront.net/** (try `/demo` without signing in). Final project for BYU C S 452 (Database Modeling Concepts).
+>
+> 📄 **[Final report](FINAL_REPORT.md)** · 📒 Hours: [`PROJECT_LOG.md`](PROJECT_LOG.md)
 
 ---
 
@@ -254,11 +256,11 @@ erDiagram
 
 ### What I want finished by December 10
 
-- [ ] A deployed website where I can sign in with Google, search Smith's products, and add them to my watchlist
-- [ ] A scheduled worker collecting real prices from at least 2 Smith's stores
-- [ ] A price history chart and store comparison on each product's page
-- [ ] An email alert when a price drops below my target
-- [ ] A final report, a demo video, and 30–40 logged hours
+- [x] A deployed website where I can sign in with Google, search Smith's products, and add them to my watchlist
+- [x] A scheduled worker collecting real prices from at least 2 Smith's stores (4 stores, daily at 6 AM)
+- [x] A price history chart and store comparison on each product's page
+- [x] An email alert when a price drops below my target
+- [ ] A final report, a demo video, and 30–40 logged hours ([report](FINAL_REPORT.md))
 
 ---
 
@@ -284,7 +286,7 @@ erDiagram
 
 | Source | Status | Notes |
 |---|---|---|
-| **Kroger Public API** (Smith's in Utah) | 🟡 Validating | Free developer account using OAuth 2.0 client credentials. Prices are per store, with regular and promo prices. **Primary MVP source.** |
+| **Kroger Public API** (Smith's in Utah) | 🟢 Live | Free developer account using OAuth 2.0 client credentials. Prices are per store, with regular and promo prices. **Primary MVP source.** |
 | **Best Buy Products API** | 🟡 Pending | Requires approval. No longer issues keys to Gmail- or Yahoo-type addresses. |
 | **eBay / Amazon** | ⚪ Not in MVP | Access requirements don't fit the timeline. |
 
