@@ -135,8 +135,8 @@ erDiagram
     }
     STORES {
         int id PK
-        int retailer_id FK
-        text external_location_id "Kroger locationId"
+        int retailer_id FK, UK "unique with external_location_id"
+        text external_location_id UK "Kroger locationId"
         text name
         text address_line1
         text city
@@ -145,27 +145,27 @@ erDiagram
     }
     LISTINGS {
         bigint id PK
-        bigint product_id FK
-        int retailer_id FK
-        int store_id FK "null if online only"
-        text external_product_id "Kroger productId"
+        bigint product_id FK "indexed"
+        int retailer_id FK, UK "unique with store + external id"
+        int store_id FK, UK "null if online only"
+        text external_product_id UK "Kroger productId"
         text url
         timestamptz last_checked_at "null = never checked"
         timestamptz created_at
     }
     PRICE_OBSERVATIONS {
         bigint id PK
-        bigint listing_id FK
-        bigint ingestion_run_id FK
-        numeric regular_price
-        numeric promo_price "sale price, if any"
-        timestamptz observed_at
+        bigint listing_id FK, UK "one price per listing per run"
+        bigint ingestion_run_id FK, UK
+        numeric regular_price "NUMERIC(10,2), > 0"
+        numeric promo_price "sale price, null = no sale"
+        timestamptz observed_at "indexed with listing_id"
     }
     INGESTION_RUNS {
         bigint id PK
         timestamptz started_at
         timestamptz finished_at
-        text status "running / succeeded / failed"
+        text status "running / succeeded / failed (CHECK)"
         int listings_checked
         int failures
     }
@@ -178,35 +178,35 @@ erDiagram
     }
     WATCHLIST_ITEMS {
         bigint id PK
-        uuid user_id FK
-        bigint product_id FK
-        bool active "false = removed"
+        uuid user_id FK, UK "a user watches a product once"
+        bigint product_id FK, UK
+        bool active "false = removed (soft delete)"
         timestamptz created_at
     }
     ALERT_RULES {
         bigint id PK
         bigint watchlist_item_id FK, UK "one alert per item"
-        numeric target_price
-        bool enabled
+        numeric target_price "NUMERIC(10,2), > 0"
+        bool enabled "false = emails off, target kept"
         timestamptz created_at
     }
     NOTIFICATION_EVENTS {
         bigint id PK
-        bigint alert_rule_id FK
-        bigint triggering_observation_id FK
-        text status "pending / sent / failed"
-        text error_message
+        bigint alert_rule_id FK, UK "one email per rule per price row"
+        bigint triggering_observation_id FK, UK
+        text status "pending / sent / failed (CHECK)"
+        text error_message "why a send failed"
         timestamptz created_at
-        timestamptz sent_at
+        timestamptz sent_at "set only when sent (CHECK)"
     }
     DEVICE_TOKENS {
-        bigint id PK
+        bigint id PK "planned, not in schema.sql yet"
         uuid user_id FK
         text push_token
     }
 ```
 
-### The tables in four groups
+### The tables in groups
 
 | Group | Tables | Question it answers |
 |---|---|---|
