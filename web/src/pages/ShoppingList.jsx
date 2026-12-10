@@ -81,9 +81,16 @@ export default function ShoppingList() {
     return [...out.values()].sort((a, b) => b.rows.length - a.rows.length);
   }, [chosen, mode, activeStore]);
 
+  const skipped = items.filter((it) => skip.has(it.product_id) || !it.prices.length);
+  const pickable = items.filter((it) => it.prices.length);
+  const allOn = pickable.every((it) => !skip.has(it.product_id));
   const total = groups.reduce((sum, g) => sum + g.rows.reduce((s, r) => s + r.price, 0), 0);
   const missing = mode === "one" && activeStore ? chosen.length - activeStore.carried : 0;
   const splitSaves = mode === "split" && bestStore && bestStore.carried === chosen.length ? bestStore.total - total : 0;
+
+  function toggleAll() {
+    setSkip(allOn ? new Set(pickable.map((it) => it.product_id)) : new Set());
+  }
 
   function toggle(id) {
     setSkip((s) => {
@@ -158,26 +165,34 @@ export default function ShoppingList() {
                 </li>
               ))}
             </ol>
-            <div className="segmented shop-mode" role="group" aria-label="How to build the list">
-              <button aria-pressed={mode === "split"} onClick={() => setMode("split")}>Cheapest for each item</button>
-              <button aria-pressed={mode === "one"} onClick={() => setMode("one")}>One store</button>
+            <p className="shop-mode-label" id="mode-label">How do you want to shop?</p>
+            <div className="segmented shop-mode" role="group" aria-labelledby="mode-label">
+              <button aria-pressed={mode === "split"} onClick={() => setMode("split")}>Best price anywhere</button>
+              <button aria-pressed={mode === "one"} onClick={() => setMode("one")}>All at one store</button>
             </div>
             <p className="muted small shop-hint">
               {mode === "split"
                 ? splitSaves > 0.005
                   ? <>Splitting the trip saves <strong className="num">{money(splitSaves)}</strong> over shopping only at {storeName(bestStore.city)}.</>
-                  : "Each item is listed at the store where it's cheapest today."
-                : `Everything at ${storeName(activeStore?.city)}. Pick another store above to compare.`}
+                  : "Each item is listed at whichever store has it cheapest today."
+                : `One stop: everything at ${storeName(activeStore?.city)}. Pick another store above to compare.`}
             </p>
           </section>
 
           <section className="panel shop-list" aria-labelledby="list-title">
             <div className="panel-head">
               <h2 id="list-title">
-                {mode === "one" ? storeName(activeStore?.city) : `${groups.length} ${groups.length === 1 ? "store" : "stores"}`}
+                {!groups.length ? "Your trip" : mode === "one" ? storeName(activeStore?.city) : `${groups.length} ${groups.length === 1 ? "store" : "stores"}`}
               </h2>
               <span className="print-only muted">Tagvello, prices checked {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+              <span className="shop-select no-print">
+                <span className="muted">{chosen.length} of {pickable.length} items</span>
+                <button className="btn btn-quiet btn-sm" onClick={toggleAll} disabled={!pickable.length}>
+                  {allOn ? "Deselect all" : "Select all"}
+                </button>
+              </span>
             </div>
+            {chosen.length === 0 && <p className="muted shop-none">No items on this trip. Check the ones you want below.</p>}
 
             {groups.map((g) => (
               <div key={g.store_id} className="shop-group">
@@ -190,7 +205,14 @@ export default function ShoppingList() {
                 <ul className="shop-rows">
                   {g.rows.map((r) => (
                     <li key={r.product_id} className="shop-row">
-                      <span className="shop-box" aria-hidden="true" />
+                      <input
+                        type="checkbox"
+                        className="shop-check no-print"
+                        checked
+                        onChange={() => toggle(r.product_id)}
+                        aria-label={`Take ${r.name} off this trip`}
+                      />
+                      <span className="shop-box print-only" aria-hidden="true" />
                       <Photo src={r.image_url} alt="" tint={tintFor(r.product_id)} className="shop-thumb no-print" iconSize={14} />
                       <span className="shop-name">
                         <Link to={`${base}/product/${r.product_id}`}>{r.name}</Link>
@@ -205,6 +227,32 @@ export default function ShoppingList() {
               </div>
             ))}
 
+            {skipped.length > 0 && (
+              <div className="shop-group shop-skipped no-print">
+                <h3 className="shop-group-head">Not on this trip</h3>
+                <ul className="shop-rows">
+                  {skipped.map((it) => (
+                    <li key={it.product_id} className="shop-row is-off">
+                      <input
+                        type="checkbox"
+                        className="shop-check"
+                        checked={false}
+                        disabled={!it.prices.length}
+                        onChange={() => toggle(it.product_id)}
+                        aria-label={`Add ${short(it.name)} to this trip`}
+                      />
+                      <Photo src={it.image_url} alt="" tint={tintFor(it.product_id)} className="shop-thumb" iconSize={14} />
+                      <span className="shop-name">
+                        <Link to={`${base}/product/${it.product_id}`}>{short(it.name)}</Link>
+                        <span className="muted">{it.prices.length ? [it.size, `from ${storeName(it.prices[0].city)}`].filter(Boolean).join(" · ") : "No prices yet"}</span>
+                      </span>
+                      <span className="shop-price num">{it.prices.length ? money(it.prices[0].price) : "—"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {missing > 0 && (
               <p className="muted small shop-missing">{missing} {missing === 1 ? "item isn't" : "items aren't"} carried at this store.</p>
             )}
@@ -215,20 +263,6 @@ export default function ShoppingList() {
             </div>
             <p className="muted small">Shelf prices before tax, from this morning's check.</p>
 
-            <details className="shop-pick no-print">
-              <summary>Choose items for this trip ({chosen.length} of {items.length})</summary>
-              <ul>
-                {items.map((it) => (
-                  <li key={it.product_id}>
-                    <label>
-                      <input type="checkbox" checked={!skip.has(it.product_id)} onChange={() => toggle(it.product_id)} disabled={!it.prices.length} />
-                      {short(it.name)}
-                      {!it.prices.length && <span className="muted"> (no prices yet)</span>}
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </details>
           </section>
         </div>
       )}
