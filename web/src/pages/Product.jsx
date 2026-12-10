@@ -9,15 +9,7 @@ import { checkedLabel, isStale, money, storeName } from "../lib/format";
 import { tintFor } from "../lib/sample";
 import useLoad from "../lib/useLoad";
 import NotifyToggle from "../components/NotifyToggle";
-
-function verdictOf(stat) {
-  if (!stat) return null;
-  const pct = Number(stat.pct_vs_avg);
-  if (stat.is_lowest_30d) return { kind: "good", text: "Lowest price in 30 days" };
-  if (pct <= -5) return { kind: "good", text: "Below its usual price" };
-  if (pct >= 5) return { kind: "stale", text: "Above usual. Consider waiting" };
-  return { kind: "watch", text: "About its usual price" };
-}
+import { dealOf, windowLabel } from "../lib/deal";
 
 function Range({ stat }) {
   const low = Number(stat.low_30d);
@@ -25,14 +17,16 @@ function Range({ stat }) {
   const span = high - low || 1;
   const pos = (v) => `${Math.min(100, Math.max(0, ((Number(v) - low) / span) * 100))}%`;
   const pct = Number(stat.pct_vs_avg);
+  const w = windowLabel(stat);
+  const avgLabel = w.isPartial ? `average ${w.short}` : "30-day average";
   return (
     <div className="range-block">
       <p className="range-sentence">
         {Math.abs(pct) < 0.5 ? (
-          <>Right at its 30-day average at {storeName(stat.city)}.</>
+          <>Right at its {avgLabel} at {storeName(stat.city)}.</>
         ) : (
           <>
-            <span className="num">{Math.abs(pct).toFixed(1)}%</span> {pct < 0 ? "below" : "above"} its 30-day average at {storeName(stat.city)}.
+            <span className="num">{Math.abs(pct).toFixed(1)}%</span> {pct < 0 ? "below" : "above"} its {avgLabel} at {storeName(stat.city)}.
           </>
         )}
       </p>
@@ -42,7 +36,7 @@ function Range({ stat }) {
         <span className={`range-now ${pct > 0 ? "is-high" : ""}`} style={{ left: pos(stat.price) }} />
       </div>
       <dl className="range-labels num">
-        <div><dt>30-day low</dt><dd>{money(stat.low_30d)}</dd></div>
+        <div><dt>{w.isPartial ? "Low" : "30-day low"}</dt><dd>{money(stat.low_30d)}</dd></div>
         <div><dt>Average</dt><dd>{money(stat.avg_30d)}</dd></div>
         <div><dt>High</dt><dd>{money(stat.high_30d)}</dd></div>
       </dl>
@@ -119,6 +113,19 @@ function AlertForm({ productId, alert, best, demo, onSaved }) {
   );
 }
 
+// "Should I buy it?" The answer to the question every sale tag raises.
+function DealVerdict({ deal }) {
+  return (
+    <section className={`verdict verdict-${deal.kind}`} aria-labelledby="verdict-title">
+      <p className="verdict-eyebrow">Should I buy it?</p>
+      <h2 id="verdict-title" className="verdict-head">
+        <span>{deal.label}.</span> {deal.advice}.
+      </h2>
+      <p className="verdict-reason">{deal.reason}</p>
+    </section>
+  );
+}
+
 // "Price facts": a nutrition-label style summary of what Tagvello has recorded.
 function PriceFacts({ best, bestStat, storeCount, target }) {
   if (!best) return null;
@@ -129,8 +136,8 @@ function PriceFacts({ best, bestStat, storeCount, target }) {
     ["Regular price", money(regular)],
     ["Best price today", `${money(price)} at ${best.city}`],
     ["You'd save", save > 0 ? `${money(save)} (${Math.round((save / regular) * 100)}%)` : "Not on sale"],
-    bestStat && ["30-day low", money(bestStat.low_30d)],
-    bestStat && ["30-day average", money(bestStat.avg_30d)],
+    bestStat && [windowLabel(bestStat).isPartial ? `Low ${windowLabel(bestStat).short}` : "30-day low", money(bestStat.low_30d)],
+    bestStat && [windowLabel(bestStat).isPartial ? `Average ${windowLabel(bestStat).short}` : "30-day average", money(bestStat.avg_30d)],
     target && ["Your target", money(target)],
     ["Stores checked", `${storeCount} Smith's, every morning`],
   ].filter(Boolean);
@@ -219,7 +226,7 @@ export default function Product() {
   const item = d.item;
   const store = d.stores.find((s) => s.store_id === focusId) || best;
   const stat = d.stats.find((s) => s.store_id === focusId);
-  const verdict = verdictOf(stat);
+  const deal = dealOf(stat);
   const target = d.alert?.target_price;
   const onSale = store?.promo_price && Number(store.promo_price) < Number(store.regular_price);
   const stale = isStale(store?.observed_at);
@@ -243,10 +250,10 @@ export default function Product() {
         <div className="pdp-left">
           <section className="pdp-media" style={{ "--photo-bg": tintFor(productId) }} aria-label="Product photo">
             <Photo src={item?.image_url} alt={item?.name || ""} tint={tintFor(productId)} className="pdp-photo" iconSize={72} />
-            {verdict && (
-              <span className={`pill pill-${verdict.kind} pdp-badge`}>
-                {verdict.kind === "good" && <span className="pill-dot" />}
-                {verdict.text}
+            {deal && (
+              <span className={`pill pill-${deal.kind} pdp-badge`}>
+                {deal.kind === "good" && <span className="pill-dot" />}
+                {deal.label}
               </span>
             )}
             {target && d.alert?.enabled && (
@@ -271,6 +278,8 @@ export default function Product() {
             {store ? storeName(store.city) : "No prices yet"}
             {store && <>, {stale ? "price may be out of date" : checkedLabel(store.observed_at).toLowerCase()}</>}
           </p>
+
+          {deal && <DealVerdict deal={deal} />}
 
           <div className="detail-group">
             <span className="detail-label" id="store-label">Store</span>

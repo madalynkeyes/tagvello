@@ -30,6 +30,11 @@ function seriesFor(productId) {
     // rotate which store is cheapest per product so the data varies
     const key = ((sid - 1 + offset[p.product_id]) % 5) + 1;
     out[sid] = shape[key].map((f) => Number((Math.round(p.regular * f * 10) / 10 - 0.01).toFixed(2)));
+    // A few products end differently so the demo shows every kind of verdict.
+    const before = out[sid].slice(0, -1);
+    const avg = before.reduce((a, b) => a + b, 0) / before.length;
+    if (p.ending === "fake_sale") out[sid][7] = Number((Math.round(avg * 10) / 10 - 0.01).toFixed(2)); // "sale" at the usual price
+    if (p.ending === "up") out[sid][7] = Number((Math.round(avg * 1.12 * 10) / 10 - 0.01).toFixed(2));
   }
   return out;
 }
@@ -41,10 +46,10 @@ const img = (upc) => `https://www.kroger.com/product/images/large/front/${upc}`;
 export const sampleProducts = [
   { product_id: 1, name: "Kroger Hardwood Smoked Thick Cut Bacon", brand: "Kroger", size: "24 oz", target: 7.99, regular: 9.99, image_url: img("0001111097210"), tint: "#f6ded6" },
   { product_id: 2, name: "Kroger Raspberry Jam Seedless", brand: "Kroger", size: "18 oz", target: 2.99, regular: 4.69, image_url: img("0001111012377"), tint: "#f4dbe3" },
-  { product_id: 3, name: "Kroger Country Club Original Crackers", brand: "Kroger", size: "18.27 oz", target: 2.99, regular: 3.99, image_url: img("0001111014754"), tint: "#f6ead3" },
+  { product_id: 3, name: "Kroger Country Club Original Crackers", brand: "Kroger", size: "18.27 oz", target: 2.99, regular: 3.99, image_url: img("0001111014754"), tint: "#f6ead3", ending: "fake_sale" },
   { product_id: 4, name: "Kroger Ultimate Caesar Salad Kit", brand: "Kroger", size: "17.4 oz", target: 4.49, regular: 5.99, image_url: img("0001111065146"), tint: "#e0eedc" },
   { product_id: 5, name: "Kroger Original Kettle Cooked Potato Chips", brand: "Kroger", size: "8 oz", target: 1.99, regular: 2.29, image_url: img("0001111002994"), tint: "#f5ecd2" },
-  { product_id: 6, name: "Kroger Tomato Ketchup", brand: "Kroger", size: "40 oz", target: 1.89, regular: 2.19, image_url: img("0001111090436"), tint: "#f7dcd5" },
+  { product_id: 6, name: "Kroger Tomato Ketchup", brand: "Kroger", size: "40 oz", target: 1.89, regular: 2.19, image_url: img("0001111090436"), tint: "#f7dcd5", ending: "up" },
 ];
 
 export const tintFor = (id) => sampleProducts.find((p) => p.product_id === id)?.tint;
@@ -79,12 +84,19 @@ export function sampleStorePrices(productId) {
 }
 
 export function sampleStats(productId) {
+  const p = sampleProducts.find((x) => x.product_id === productId) || sampleProducts[0];
   const s = seriesFor(productId);
   return sampleStores.map((store) => {
     const prices = s[store.store_id];
     const price = prices.at(-1);
     const avg = prices.reduce((a, b) => a + b, 0) / prices.length;
+    const onSale = price < p.regular;
     return {
+      regular_price: String(p.regular),
+      promo_price: onSale ? String(price) : null,
+      on_sale: onSale,
+      n_obs: prices.length,
+      first_seen: daysAgo(49),
       store_id: store.store_id,
       city: store.city,
       price: String(price),

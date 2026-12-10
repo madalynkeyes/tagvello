@@ -638,6 +638,70 @@
   text-overflow: ellipsis;
 }
 
+/* "Should I buy it?" verdict on the product page */
+
+.verdict {
+  align-self: stretch;
+  margin-top: 14px;
+  padding: 14px 16px 15px;
+  border-radius: var(--radius);
+  background: var(--tray);
+  --v-ink: var(--ink-2);
+}
+.verdict-good { background: var(--green-wash); --v-ink: var(--green); }
+.verdict-stale { background: var(--amber-wash); --v-ink: var(--amber-ink); }
+.verdict-target { background: var(--accent-wash); --v-ink: var(--accent-ink); }
+.verdict-info { background: var(--blue-wash); --v-ink: var(--blue-ink); }
+
+.verdict-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--v-ink);
+  opacity: 0.85;
+}
+.verdict-head {
+  margin-top: 2px;
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-weight: 560;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.verdict-head span {
+  color: var(--v-ink);
+}
+.verdict-reason {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  max-width: 52ch;
+}
+
+/* small deal tag on dashboard cards */
+.pcard-deal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 560;
+}
+.pcard-deal::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pcard-deal.deal-good { color: var(--green); }
+.pcard-deal.deal-watch { color: var(--stone); }
+.pcard-deal.deal-stale { color: var(--amber-ink); }
+.pcard-deal.deal-target { color: var(--accent-ink); }
+.pcard-deal.deal-info { color: var(--blue-ink); }
+
 /* side column */
 
 .dash-side {

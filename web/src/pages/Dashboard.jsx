@@ -7,6 +7,7 @@ import NotifyToggle from "../components/NotifyToggle";
 import { api } from "../lib/api";
 import { checkedLabel, isStale, money, storeName } from "../lib/format";
 import { tintFor } from "../lib/sample";
+import { dealOf, windowLabel } from "../lib/deal";
 import useLoad from "../lib/useLoad";
 
 const PENDING_KEY = "tagvello.pendingTrack";
@@ -138,6 +139,8 @@ export default function Dashboard() {
         pct: s ? Number(s.pct_vs_avg) : null,
         avg: s ? Number(s.avg_30d) : null,
         lowest: s?.is_lowest_30d ?? false,
+        deal: dealOf(s),
+        window: windowLabel(s),
       };
     });
   }, [demo]);
@@ -245,7 +248,7 @@ export default function Dashboard() {
                   </div>
                   <div className="feature-actions">
                     <Link className="btn btn-primary" to={`${base}/product/${featured.product_id}`}>View details</Link>
-                    {featured.lowest && <span className="pill pill-good"><span className="pill-dot" />Lowest in 30 days</span>}
+                    {featured.lowest && <span className="pill pill-good"><span className="pill-dot" />Lowest {featured.window.isPartial ? featured.window.short : "in 30 days"}</span>}
                   </div>
                 </div>
                 <div className="feature-art">
@@ -306,6 +309,11 @@ export default function Dashboard() {
                           <strong className="num">{money(it.best_price)}</strong>
                           <span className="muted">{it.best_store ? storeName(it.best_store) : "No store yet"}</span>
                         </div>
+                        {it.deal && (
+                          <span className={`pcard-deal deal-${it.deal.kind}`} title={`${it.deal.advice}. ${it.deal.reason}`}>
+                            {it.deal.label}
+                          </span>
+                        )}
                       </div>
                     </article>
                   ))}
