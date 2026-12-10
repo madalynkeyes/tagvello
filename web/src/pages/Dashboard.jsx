@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
 import Photo from "../components/Photo";
-import { PlusIcon } from "../components/Icons";
+import { CheckIcon, PlusIcon } from "../components/Icons";
 import NotifyToggle from "../components/NotifyToggle";
 import { api, mapLimit } from "../lib/api";
+import { authConfigured, signIn } from "../lib/auth";
 import { checkedLabel, isStale, money, storeName } from "../lib/format";
 import { tintFor } from "../lib/sample";
 import { dealOf, windowLabel } from "../lib/deal";
@@ -21,13 +22,66 @@ function statusOf(item) {
   return { kind: "watch", text: `${money(gap)} to go` };
 }
 
+// After Track: offer to set a target right away, so it isn't forgotten. Skip is fine.
+function TargetPrompt({ item, demo, onDone }) {
+  const [value, setValue] = useState("");
+  const [state, setState] = useState({ status: "idle", error: "" });
+  const suggested = item.best ? (Number(item.best) * 0.9).toFixed(2) : "";
+
+  async function save(e) {
+    e.preventDefault();
+    const n = Number(value || suggested);
+    if (!n || Number.isNaN(n) || n <= 0) {
+      setState({ status: "error", error: "Enter a price above $0." });
+      return;
+    }
+    setState({ status: "saving", error: "" });
+    try {
+      await api.setAlert(item.productId, n, demo);
+      onDone(n);
+    } catch (err) {
+      setState({ status: "error", error: err.message });
+    }
+  }
+
+  return (
+    <form className="target-prompt" onSubmit={save} noValidate>
+      <span className="target-prompt-added"><CheckIcon width={14} height={14} /> Tracking</span>
+      <label htmlFor={`tp-${item.productId}`}>Email me when it drops to</label>
+      <div className="money-input money-input-sm">
+        <span aria-hidden="true">$</span>
+        <input
+          id={`tp-${item.productId}`}
+          inputMode="decimal"
+          autoFocus
+          value={value}
+          placeholder={suggested || "3.49"}
+          onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ""))}
+          aria-invalid={state.status === "error"}
+        />
+      </div>
+      {state.error && <p className="field-error" role="alert">{state.error}</p>}
+      <div className="target-prompt-actions">
+        <button className="btn btn-accent btn-sm" disabled={state.status === "saving"}>
+          {state.status === "saving" ? "Saving…" : "Set target"}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onDone(null)} disabled={state.status === "saving"}>
+          Skip
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function SearchResults({ q, demo, onAdded, onClose }) {
   const [state, setState] = useState({ status: "loading", results: [], error: "" });
   const [adding, setAdding] = useState(null);
+  const [prompt, setPrompt] = useState(null); // the result just tracked, asking for a target
 
   useEffect(() => {
     let live = true;
     setState({ status: "loading", results: [], error: "" });
+    setPrompt(null);
     api
       .search(q, demo)
       .then((r) => live && setState({ status: "done", results: r.slice(0, 6), error: "" }))
@@ -40,8 +94,13 @@ function SearchResults({ q, demo, onAdded, onClose }) {
   async function add(r) {
     setAdding(r.kroger_product_id);
     try {
-      await api.track(r.kroger_product_id, demo);
-      onAdded(r.name);
+      const item = await api.track(r.kroger_product_id, demo);
+      setPrompt({
+        krogerId: r.kroger_product_id,
+        name: r.name,
+        productId: item?.product_id ?? Number(String(r.kroger_product_id).replace(/^s/, "")),
+        best: item?.best_price ?? r.price,
+      });
     } catch (e) {
       setState((s) => ({ ...s, error: e.message }));
     } finally {
@@ -49,11 +108,22 @@ function SearchResults({ q, demo, onAdded, onClose }) {
     }
   }
 
+  // Demo visitors can search live prices; tracking one means signing in first.
+  function signInToTrack(r) {
+    sessionStorage.setItem(PENDING_KEY, r.kroger_product_id);
+    signIn("/dashboard");
+  }
+
+  const liveInDemo = demo && state.results.some((r) => r.live);
+
   return (
     <section className="panel search-panel" aria-labelledby="search-title">
       <div className="panel-head">
         <h2 id="search-title">Results for “{q}”</h2>
-        <button className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
+        <div className="search-head-right">
+          {liveInDemo && <span className="pill pill-good"><span className="pill-dot" />Live Smith's prices</span>}
+          <button className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
+        </div>
       </div>
       {state.status === "loading" && <div className="search-row">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton search-skel" />)}</div>}
       {state.error && <p className="field-error" role="alert">{state.error}</p>}
@@ -65,9 +135,21 @@ function SearchResults({ q, demo, onAdded, onClose }) {
               <Photo src={r.image_url} className="search-photo" />
               <strong>{r.name}</strong>
               <span className="muted num">{[r.size, money(r.price)].filter(Boolean).join(", ")}</span>
-              <button className="btn btn-primary btn-sm" onClick={() => add(r)} disabled={adding === r.kroger_product_id}>
-                <PlusIcon width={15} height={15} /> {adding === r.kroger_product_id ? "Adding…" : "Track"}
-              </button>
+              {prompt?.krogerId === r.kroger_product_id ? (
+                <TargetPrompt item={prompt} demo={demo} onDone={(target) => onAdded(prompt.name, target)} />
+              ) : demo && r.live ? (
+                authConfigured ? (
+                  <button className="btn btn-primary btn-sm" onClick={() => signInToTrack(r)}>
+                    Sign in to track
+                  </button>
+                ) : (
+                  <span className="muted small search-note">Sign-in isn't set up here</span>
+                )
+              ) : (
+                <button className="btn btn-primary btn-sm" onClick={() => add(r)} disabled={adding === r.kroger_product_id || Boolean(prompt)}>
+                  <PlusIcon width={15} height={15} /> {adding === r.kroger_product_id ? "Adding…" : "Track"}
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -222,8 +304,9 @@ export default function Dashboard() {
           q={q}
           demo={demo}
           onClose={() => setParams({})}
-          onAdded={(name) => {
-            setToast(`${name} added. Its first prices are in.`);
+          onAdded={(name, target) => {
+            const short = name.replace(/^Kroger /, "");
+            setToast(target ? `${short} added. You'll get an email at ${money(target)}.` : `${short} added. You can set a target on its page anytime.`);
             setParams({});
             if (!demo) data.reload();
           }}

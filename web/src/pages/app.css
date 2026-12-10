@@ -921,6 +921,68 @@
   align-self: flex-start;
 }
 
+.search-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-note {
+  margin: auto 4px 0;
+}
+
+/* set-a-target step shown in the card right after Track */
+.target-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: auto 4px 0;
+  animation: menu-in 200ms var(--ease-out);
+}
+
+.target-prompt label {
+  font-size: 12.5px;
+  font-weight: 560;
+}
+
+.target-prompt-added {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+}
+
+.target-prompt .field-error {
+  font-size: 12px;
+}
+
+.money-input.money-input-sm {
+  flex: none;
+  height: 38px;
+  padding: 0 14px;
+}
+
+.money-input.money-input-sm input {
+  font-size: 15px;
+}
+
+.target-prompt-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.search-card .target-prompt-actions .btn {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .target-prompt {
+    animation: none;
+  }
+}
+
 .search-photo {
   aspect-ratio: 1;
   border-radius: 16px;

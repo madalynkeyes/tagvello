@@ -75,13 +75,20 @@ async function request(path, { method = "GET", body, auth = true, raw = false } 
 
 // Every call takes `demo`: true serves labeled sample data instead of the API.
 export const api = {
-  search: (q, demo) =>
-    demo
-      ? wait(450).then(() => {
-          const hits = sampleSearch.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
-          return hits.length ? hits : sampleSearch;
-        })
-      : request(`/products/search?q=${encodeURIComponent(q)}`, { auth: false }),
+  // Search is a public route, so demo mode shows real Smith's results too.
+  // Live results are marked `live` (demo can't track them without signing in).
+  // Without an API (local dev), or if it fails, demo falls back to sample products.
+  search: (q, demo) => {
+    const live = () =>
+      request(`/products/search?q=${encodeURIComponent(q)}`, { auth: false }).then((r) => r.map((x) => ({ ...x, live: true })));
+    const sample = () =>
+      wait(450).then(() => {
+        const hits = sampleSearch.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+        return hits.length ? hits : sampleSearch;
+      });
+    if (!demo) return live();
+    return apiConfigured ? live().catch(sample) : sample();
+  },
   stores: (id, demo) => (demo ? wait(200).then(() => sampleStorePrices(id)) : request(`/products/${id}/stores`, { auth: false })),
   history: (id, demo) => (demo ? wait(200).then(() => sampleHistory(id)) : request(`/products/${id}/history`, { auth: false })),
   stats: (id, demo) => (demo ? wait(200).then(() => sampleStats(id)) : request(`/products/${id}/stats`, { auth: false })),
