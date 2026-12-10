@@ -12,6 +12,22 @@ import {
 const API = import.meta.env.VITE_API_URL?.replace(/\/$/, "");
 export const apiConfigured = Boolean(API);
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Run fn over items with at most `limit` in flight, keeping the order.
+export async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 export class ApiError extends Error {
   constructor(message, status) {
     super(message);
@@ -27,10 +43,17 @@ async function request(path, { method = "GET", body, auth = true, raw = false } 
   if (session) headers.Authorization = session.idToken;
 
   let res;
-  try {
-    res = await fetch(`${API}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  } catch {
-    throw new ApiError("Tagvello's server didn't respond. Check your connection and try again.", 0);
+  // AWS returns 503/429 when too many Lambdas run at once (new accounts allow ~10).
+  // Reads are safe to repeat, so GETs retry a few times with a growing, jittered wait.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(`${API}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    } catch {
+      throw new ApiError("Tagvello's server didn't respond. Check your connection and try again.", 0);
+    }
+    const busy = res.status === 503 || res.status === 429;
+    if (!busy || method !== "GET" || attempt >= 3) break;
+    await wait(300 * 2 ** attempt + Math.random() * 250);
   }
   if (res.status === 401) {
     signIn(window.location.pathname);
@@ -49,7 +72,6 @@ async function request(path, { method = "GET", body, auth = true, raw = false } 
   return raw ? res.text() : res.json();
 }
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Every call takes `demo`: true serves labeled sample data instead of the API.
 export const api = {

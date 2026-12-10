@@ -4,7 +4,7 @@ import { useBase, useDemo } from "../components/AppShell";
 import Photo from "../components/Photo";
 import { PlusIcon } from "../components/Icons";
 import NotifyToggle from "../components/NotifyToggle";
-import { api } from "../lib/api";
+import { api, mapLimit } from "../lib/api";
 import { checkedLabel, isStale, money, storeName } from "../lib/format";
 import { tintFor } from "../lib/sample";
 import { dealOf, windowLabel } from "../lib/deal";
@@ -77,42 +77,52 @@ function SearchResults({ q, demo, onAdded, onClose }) {
 }
 
 // Column chart: how far today's best price is below each item's usual price.
-function SavingsChart({ items, base }) {
-  const vals = items.map((i) => -(i.pct ?? 0)); // positive = cheaper than usual
-  const top = Math.max(5, Math.ceil(Math.max(...vals, 0) / 5) * 5);
-  const ticks = [top, top / 2, 0];
-  const bestIdx = vals.indexOf(Math.max(...vals));
+// The 5 biggest drops below usual. A ranked list stays readable at any list size,
+// unlike one column per product.
+function TopDeals({ items, base }) {
+  const ranked = items
+    .filter((i) => i.pct != null && i.pct < 0 && !["not_enough_data", "fake_sale"].includes(i.deal?.rec))
+    .sort((a, b) => a.pct - b.pct);
+  const top = ranked.slice(0, 5);
+  const learning = items.filter((i) => i.deal?.rec === "not_enough_data").length;
+  const max = Math.max(...top.map((i) => -i.pct), 1);
+
+  if (!top.length) {
+    return (
+      <p className="deals-empty muted">
+        Nothing is below its usual price right now.
+        {learning > 0 && <> {learning} {learning === 1 ? "item is" : "items are"} still building a price history.</>}
+      </p>
+    );
+  }
   return (
-    <div className="chart" role="img" aria-label={items.map((it, i) => `${it.name}: ${Math.abs(vals[i]).toFixed(0)}% ${vals[i] >= 0 ? "below" : "above"} usual`).join("; ")}>
-      <div className="chart-axis" aria-hidden="true">
-        {ticks.map((t) => (
-          <span key={t} className="num">{t === 0 ? "0%" : `−${t % 1 ? t.toFixed(1) : t}%`}</span>
-        ))}
-      </div>
-      <div className="chart-plot">
-        {ticks.map((t) => (
-          <span key={t} className="chart-grid" style={{ bottom: `${(t / top) * 100}%` }} />
-        ))}
-        <div className="chart-cols">
-          {items.map((it, i) => {
-            const v = vals[i];
-            const h = v > 0 ? (v / top) * 100 : 4;
-            return (
-              <Link key={it.product_id} to={`${base}/product/${it.product_id}`} className={`chart-col ${i === bestIdx && v > 0 ? "is-best" : ""} ${v <= 0 ? "is-up" : ""}`} tabIndex={-1} aria-hidden="true">
-                <span className="chart-bar" style={{ height: `${h}%` }}>
-                  <span className="chart-val num">{v > 0 ? `−${v.toFixed(0)}%` : `+${Math.abs(v).toFixed(0)}%`}</span>
+    <div className="deals">
+      <ol className="deals-list">
+        {top.map((it, i) => (
+          <li key={it.product_id}>
+            <Link to={`${base}/product/${it.product_id}`} className="deal-row">
+              <span className="deal-rank num" aria-hidden="true">{i + 1}</span>
+              <Photo src={it.image_url} alt="" tint={tintFor(it.product_id)} className="deal-thumb" iconSize={14} />
+              <span className="deal-main">
+                <span className="deal-name">{it.name.replace(/^Kroger /, "")}</span>
+                <span className="deal-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.max(8, (-it.pct / max) * 100)}%` }} />
                 </span>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-      <div />
-      <div className="chart-labels" aria-hidden="true">
-        {items.map((it) => (
-          <Photo key={it.product_id} src={it.image_url} tint={tintFor(it.product_id)} className="chart-thumb" iconSize={13} />
+              </span>
+              <span className="deal-nums">
+                <strong className="num">{money(it.best_price)}</strong>
+                <span className="num">{Math.abs(it.pct).toFixed(0)}% below</span>
+              </span>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ol>
+      {(ranked.length > 5 || learning > 0) && (
+        <p className="deals-foot muted">
+          {ranked.length > 5 && <>{ranked.length - 5} more below usual. </>}
+          {learning > 0 && <>{learning} still building a price history.</>}
+        </p>
+      )}
     </div>
   );
 }
@@ -128,7 +138,8 @@ export default function Dashboard() {
   const data = useLoad(async () => {
     const [items, alerts] = await Promise.all([api.watchlist(demo), api.alerts(demo)]);
     const byProduct = Object.fromEntries(alerts.map((a) => [a.product_id, a]));
-    const stats = await Promise.all(items.map((it) => api.stats(it.product_id, demo).catch(() => [])));
+    // A few at a time: firing every request at once trips AWS's concurrency limit.
+    const stats = await mapLimit(items, 4, (it) => api.stats(it.product_id, demo).catch(() => []));
     return items.map((it, i) => {
       const s = stats[i].find((x) => x.city === it.best_store) || stats[i][0];
       return {
@@ -260,15 +271,15 @@ export default function Dashboard() {
 
             <section className="panel tracker" aria-labelledby="tracker-title">
               <div className="panel-head">
-                <h2 id="tracker-title">Today vs. usual price</h2>
-                <span className="muted">30-day average, best store</span>
+                <h2 id="tracker-title">Top deals on your list</h2>
+                <span className="muted">vs. usual price</span>
               </div>
               <div className="tracker-body">
                 <div className="tracker-big">
                   <strong className="num">{money(savings)}</strong>
                   <p className="muted">less than usual if you bought your whole list at today's best prices.</p>
                 </div>
-                <SavingsChart items={items} base={base} />
+                <TopDeals items={items} base={base} />
               </div>
             </section>
           </div>

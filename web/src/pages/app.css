@@ -335,6 +335,133 @@
   height: 70%;
 }
 
+/* top deals: ranked list beside the savings number */
+
+.deals {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.deals-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.deal-row {
+  display: grid;
+  grid-template-columns: 14px 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+
+@media (hover: hover) {
+  .deal-row:hover {
+    background: var(--soft);
+  }
+}
+
+.deal-rank {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--stone-2);
+  text-align: center;
+}
+
+.deal-thumb {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.deal-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.deal-name {
+  font-size: 13.5px;
+  font-weight: 520;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.deal-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--soft);
+  overflow: hidden;
+}
+
+.deal-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+  transform-origin: left;
+  animation: deal-grow 650ms var(--ease-out) both;
+}
+
+.deals-list li:first-child .deal-bar span {
+  background: var(--accent);
+}
+
+@keyframes deal-grow {
+  from {
+    transform: scaleX(0.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deal-bar span {
+    animation: none;
+  }
+}
+
+.deal-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+
+.deal-nums strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.deal-nums span {
+  font-size: 11.5px;
+  font-weight: 560;
+  color: var(--green);
+}
+
+.deals-foot {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.deals-empty {
+  align-self: center;
+  font-size: 14px;
+  max-width: 32ch;
+}
+
 /* tracker: big number + column chart */
 
 .tracker {
