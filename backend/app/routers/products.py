@@ -54,6 +54,9 @@ def search_products(
 def compare_stores(product_id: int, conn: psycopg.Connection = Depends(get_conn)):
     """Latest price at each store, cheapest first."""
     _require_product(conn, product_id)
+    return fetch_store_prices(conn,[product_id])
+
+def fetch_store_prices(conn:psycopg.Connection,product_ids:list[int]):
     return conn.execute(
         """
         WITH latest AS (
@@ -67,14 +70,14 @@ def compare_stores(product_id: int, conn: psycopg.Connection = Depends(get_conn)
             ORDER BY listing_id, observed_at DESC
         )
         SELECT s.id AS store_id, s.city, latest.price, latest.regular_price,
-               latest.promo_price, latest.observed_at
+               latest.promo_price, latest.observed_at, l.product_id
         FROM latest
         JOIN listings l ON latest.listing_id = l.id
         JOIN stores s   ON l.store_id = s.id
-        WHERE l.product_id = %s
-        ORDER BY latest.price, s.city
+        WHERE l.product_id = ANY(%s)
+        ORDER BY l.product_id, latest.price, s.city
         """,
-        (product_id,),
+        (product_ids,),
     ).fetchall()
 
 
@@ -107,6 +110,10 @@ def price_history(
 def deal_stats(product_id: int, conn: psycopg.Connection = Depends(get_conn)):
     """Is the current price a good deal? One row per store."""
     _require_product(conn, product_id)
+    return fetch_deal_stats(conn, [product_id])   # ← a list with one ID in it
+
+def fetch_deal_stats(conn:psycopg.Connection, product_ids: list[int]):
+    """Deal stats for one or more products. One row per product per store."""
     return conn.execute(
         """
         WITH latest AS (     -- query 1
@@ -146,12 +153,13 @@ def deal_stats(product_id: int, conn: psycopg.Connection = Depends(get_conn)):
             latest.promo_price,
             stats.n_obs,
             stats.first_seen,
-            (latest.promo_price IS NOT NULL AND latest.promo_price < latest.regular_price) AS on_sale
+            (latest.promo_price IS NOT NULL AND latest.promo_price < latest.regular_price) AS on_sale,
+            l.product_id
             FROM latest
             JOIN stats      ON latest.listing_id = stats.listing_id
             JOIN listings l ON stats.listing_id = l.id
             JOIN stores s   ON l.store_id = s.id
-            WHERE l.product_id = %s
+            WHERE l.product_id = ANY(%s)
         )
         SELECT 
             *,
@@ -164,5 +172,6 @@ def deal_stats(product_id: int, conn: psycopg.Connection = Depends(get_conn)):
             END AS recommendation
         FROM scored
         ORDER BY pct_vs_avg;
-    """, (product_id,)
+    """, (product_ids,)           
     ).fetchall()
+

@@ -7,9 +7,10 @@ from app.auth import get_current_user
 from app.db import get_conn
 from app.deps import get_kroger
 from app.kroger import KrogerClient, KrogerError
-from app.schemas import WatchlistAdd, WatchlistItem
+from app.schemas import DealStats, StorePrice, WatchlistAdd, WatchlistItem
 from app.catalog import track_product
 from app.pricing import record_first_prices
+from app.routers.products import fetch_deal_stats, fetch_store_prices
 
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
@@ -116,6 +117,32 @@ def add_to_watchlist(
     # store. Already-tracked products are skipped (no API calls).
     record_first_prices(conn, kroger, product_id, fetched)
     return fetch_watchlist(conn,user["id"],product_id)[0]
+
+def _watched_ids(conn: psycopg.Connection, user_id) -> list[int]:
+    """Product ids on this user's watchlist (removed items don't count)."""
+    rows = conn.execute(
+        "SELECT product_id FROM watchlist_items WHERE user_id = %s AND active",
+        (user_id,),
+    ).fetchall()
+    return [r["product_id"] for r in rows]
+
+
+@router.get("/stats", response_model=list[DealStats])
+def watchlist_stats(
+    user: dict = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_conn),
+):
+    """Deal stats for every watched product, one row per product per store."""
+    return fetch_deal_stats(conn, _watched_ids(conn, user["id"]))
+
+
+@router.get("/stores", response_model=list[StorePrice])
+def watchlist_stores(
+    user: dict = Depends(get_current_user),
+    conn: psycopg.Connection = Depends(get_conn),
+):
+    """Latest price at every store for every watched product."""
+    return fetch_store_prices(conn, _watched_ids(conn, user["id"]))
 
 # remove an item from a user's watchlist
 @router.delete("/{product_id}", status_code=204)

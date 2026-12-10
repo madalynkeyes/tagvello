@@ -368,3 +368,69 @@ def test_cannot_toggle_someone_elses_alert(client, fake_kroger, store_ids, login
     response = client.post(f"/alerts/{alert['id']}/enabled", json={"enabled": False})
 
     assert response.status_code == 404
+
+# ==========================================
+# GET /watchlist/stats and /watchlist/stores (batch)
+# ==========================================
+
+def _track_two(client, fake_kroger, store_ids):
+    """Track two products, both sold at two stores. Returns their product ids."""
+    fake_kroger.prices[store_ids[0]] = Decimal("4.99")
+    fake_kroger.prices[store_ids[1]] = Decimal("3.99")
+    ids = []
+    for kroger_id in ("0001", "0002"):      # different ids -> different UPCs -> 2 products
+        response = client.post("/watchlist", json={"kroger_product_id": kroger_id})
+        assert response.status_code == 201
+        ids.append(response.json()["product_id"])
+    return ids
+
+
+def test_batch_stats_returns_every_watched_product(client, fake_kroger, store_ids):
+    first, second = _track_two(client, fake_kroger, store_ids)
+
+    response = client.get("/watchlist/stats")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert len(rows) == 4                                   # 2 products x 2 stores
+    assert {r["product_id"] for r in rows} == {first, second}
+    assert all("recommendation" in r for r in rows)
+
+
+def test_batch_stores_cheapest_first_for_each_product(client, fake_kroger, store_ids):
+    first, second = _track_two(client, fake_kroger, store_ids)
+
+    response = client.get("/watchlist/stores")
+
+    assert response.status_code == 200
+    rows = response.json()
+    assert len(rows) == 4
+    for product_id in (first, second):
+        prices = [r["price"] for r in rows if r["product_id"] == product_id]
+        assert prices == ["3.99", "4.99"]                   # ORDER BY product_id, price
+
+
+def test_batch_routes_skip_removed_items(client, fake_kroger, store_ids):
+    first, second = _track_two(client, fake_kroger, store_ids)
+    assert client.delete(f"/watchlist/{first}").status_code == 204
+
+    stats = client.get("/watchlist/stats").json()
+    stores = client.get("/watchlist/stores").json()
+
+    assert {r["product_id"] for r in stats} == {second}
+    assert {r["product_id"] for r in stores} == {second}
+
+
+def test_batch_routes_only_show_your_own_products(client, fake_kroger, store_ids, login_as):
+    _track_two(client, fake_kroger, store_ids)              # the dev user tracks 2 products
+
+    login_as("bob")                                         # Bob hasn't tracked anything
+
+    assert client.get("/watchlist/stats").json() == []
+    assert client.get("/watchlist/stores").json() == []
+
+
+def test_batch_routes_with_empty_watchlist(client):
+    # ANY('{}') matches nothing, so an empty list just returns no rows (no special case)
+    assert client.get("/watchlist/stats").json() == []
+    assert client.get("/watchlist/stores").json() == []

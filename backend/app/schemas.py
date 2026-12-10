@@ -31,6 +31,7 @@ class StorePrice(BaseModel):
     regular_price: Decimal
     promo_price: Decimal | None
     observed_at: datetime
+    product_id: int
 
 
 class PricePoint(BaseModel):
@@ -57,6 +58,7 @@ class DealStats(BaseModel):
     n_obs: int
     first_seen: datetime
     recommendation: str
+    product_id: int
 
 
 # --- watchlist ------------------------------------------------------------------
