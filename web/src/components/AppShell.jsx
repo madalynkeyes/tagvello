@@ -33,6 +33,7 @@ export default function AppShell() {
         <Logo to="/" />
         <nav aria-label="App" className="app-nav">
           <NavLink to={home} end>Dashboard</NavLink>
+          <NavLink to={`${base}/list`}>Shopping list</NavLink>
           <NavLink to={`${base}/alerts`}>Price alerts</NavLink>
         </nav>
         <form
