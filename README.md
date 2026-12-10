@@ -16,6 +16,17 @@ Tagvello is a web app that tracks the prices of products you want across differe
 
 [![Watch the Tagvello demo on YouTube](https://img.youtube.com/vi/s8xEiFFyg1o/hqdefault.jpg)](https://youtu.be/s8xEiFFyg1o)
 
+### Screenshots
+
+<sub>From the live site's demo mode (sample data).</sub>
+
+| | |
+|:---:|:---:|
+| ![Landing page: "Buy it when the price is right."](docs/images/screenshots/landing.jpg) | ![Dashboard: best deal, top deals on your list, and tracked products](docs/images/screenshots/dashboard.jpg) |
+| **Landing page** | **Dashboard:** today's best deal and the top deals on your list |
+| ![Product page: "Should I buy it?" says this sale isn't a deal](docs/images/screenshots/product.jpg) | ![Shopping list: where to shop and the list grouped by store](docs/images/screenshots/shopping-list.jpg) |
+| **Product page:** "Should I buy it?" catches a sale that isn't a real deal | **Shopping list:** which store to go to, ready to print |
+
 ---
 
 ## Contents
