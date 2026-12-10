@@ -105,8 +105,9 @@ flowchart LR
 
 ## 3. Demo
 
-> 🎥 **TODO: add the demo video or GIF link here.**
-> Suggested flow (about 2 minutes): landing page → demo mode → dashboard with deal tags and top deals → a product page with the price history and the "Should I buy it?" verdict → shopping list (where to shop, print) → price alerts → sign in with Google and track a real product → the alert email.
+🎥 **[Watch the 1:30 demo on YouTube](https://youtu.be/s8xEiFFyg1o)**
+
+[![Watch the Tagvello demo on YouTube](https://img.youtube.com/vi/s8xEiFFyg1o/hqdefault.jpg)](https://youtu.be/s8xEiFFyg1o)
 
 ---
 

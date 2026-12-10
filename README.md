@@ -12,7 +12,9 @@ Tagvello is a web app that tracks the prices of products you want across differe
 
 > ✅ **Status:** Live at **https://dcon3r5vx9tzi.cloudfront.net/** (try `/demo` without signing in). Final project for BYU C S 452 (Database Modeling Concepts).
 >
-> 📄 **[Final report](FINAL_REPORT.md)** · 📒 Hours: [`PROJECT_LOG.md`](PROJECT_LOG.md)
+> 🎥 **[Demo video](https://youtu.be/s8xEiFFyg1o)** · 📄 **[Final report](FINAL_REPORT.md)** · 📒 Hours: [`PROJECT_LOG.md`](PROJECT_LOG.md)
+
+[![Watch the Tagvello demo on YouTube](https://img.youtube.com/vi/s8xEiFFyg1o/hqdefault.jpg)](https://youtu.be/s8xEiFFyg1o)
 
 ---
 
