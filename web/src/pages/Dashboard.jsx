@@ -4,7 +4,7 @@ import { useBase, useDemo } from "../components/AppShell";
 import Photo from "../components/Photo";
 import { CheckIcon, PlusIcon } from "../components/Icons";
 import NotifyToggle from "../components/NotifyToggle";
-import { api, mapLimit } from "../lib/api";
+import { api } from "../lib/api";
 import { authConfigured, signIn } from "../lib/auth";
 import { checkedLabel, isStale, money, storeName } from "../lib/format";
 import { tintFor } from "../lib/sample";
@@ -218,12 +218,13 @@ export default function Dashboard() {
   const [toast, setToast] = useState("");
 
   const data = useLoad(async () => {
-    const [items, alerts] = await Promise.all([api.watchlist(demo), api.alerts(demo)]);
+    // 3 calls total, however long the list is: watchlist, alerts, and every verdict in one batch.
+    const [items, alerts, allStats] = await Promise.all([api.watchlist(demo), api.alerts(demo), api.watchlistStats(demo)]);
     const byProduct = Object.fromEntries(alerts.map((a) => [a.product_id, a]));
-    // A few at a time: firing every request at once trips AWS's concurrency limit.
-    const stats = await mapLimit(items, 4, (it) => api.stats(it.product_id, demo).catch(() => []));
-    return items.map((it, i) => {
-      const s = stats[i].find((x) => x.city === it.best_store) || stats[i][0];
+    const statsFor = (id) => allStats.filter((x) => x.product_id === id);
+    return items.map((it) => {
+      const rows = statsFor(it.product_id);
+      const s = rows.find((x) => x.city === it.best_store) || rows[0];
       return {
         ...it,
         target: byProduct[it.product_id]?.target_price ?? null,

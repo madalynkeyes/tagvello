@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
 import Photo from "../components/Photo";
-import { api, mapLimit } from "../lib/api";
+import { api } from "../lib/api";
 import { money, storeName } from "../lib/format";
 import { tintFor } from "../lib/sample";
 import useLoad from "../lib/useLoad";
@@ -32,11 +32,12 @@ export default function ShoppingList() {
   const [skip, setSkip] = useState(() => new Set()); // product ids left off this trip
 
   const data = useLoad(async () => {
-    const [items, alerts] = await Promise.all([api.watchlist(demo), api.alerts(demo)]);
+    // One batch call for every store price on the list.
+    const [items, alerts, allPrices] = await Promise.all([api.watchlist(demo), api.alerts(demo), api.watchlistStores(demo)]);
     const targets = Object.fromEntries(alerts.filter((a) => a.enabled).map((a) => [a.product_id, Number(a.target_price)]));
-    // A few at a time to stay under the AWS concurrency limit.
-    const prices = await mapLimit(items, 4, (it) => api.stores(it.product_id, demo).catch(() => []));
-    return items.map((it, i) => ({ ...it, target: targets[it.product_id] ?? null, prices: prices[i] }));
+    // Cheapest first per product, whatever order the API used.
+    const pricesFor = (id) => allPrices.filter((p) => p.product_id === id).sort((a, b) => Number(a.price) - Number(b.price));
+    return items.map((it) => ({ ...it, target: targets[it.product_id] ?? null, prices: pricesFor(it.product_id) }));
   }, [demo]);
 
   const items = data.data || [];
