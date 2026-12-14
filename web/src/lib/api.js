@@ -6,6 +6,7 @@ import {
   sampleSearch,
   sampleStats,
   sampleStorePrices,
+  sampleStores,
   sampleWatchlist,
 } from "./sample";
 
@@ -123,6 +124,11 @@ export const api = {
     if (!demo) return live();
     return apiConfigured ? live().catch(sample) : sample();
   },
+  // Every store Tagvello checks, for a box per store even before it has a price.
+  allStores: (demo) =>
+    demo
+      ? wait(150).then(() => sampleStores.map((s) => ({ ...s, name: `${s.city} Smith's`, retailer: "Smith's", is_online: false })))
+      : request("/products/stores", { auth: false }),
   stores: (id, demo) => (demo ? wait(200).then(() => sampleStorePrices(id)) : request(`/products/${id}/stores`, { auth: false })),
   history: (id, demo) => (demo ? wait(200).then(() => sampleHistory(id)) : request(`/products/${id}/history`, { auth: false })),
   stats: (id, demo) => (demo ? wait(200).then(() => sampleStats(id)) : request(`/products/${id}/stats`, { auth: false })),

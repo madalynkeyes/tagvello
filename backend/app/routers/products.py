@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.db import get_conn
 from app.deps import get_kroger
 from app.kroger import KrogerClient
-from app.schemas import DealStats, PricePoint, SearchResult, StorePrice
+from app.schemas import DealStats, PricePoint, SearchResult, Store, StorePrice
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -50,6 +50,22 @@ def search_products(
 
 
 # Compare the latest price at each store for a product id, cheapest first.
+# Every store Tagvello checks, so the website can show a box for each one
+# (even a store with no price yet for a product). Declared before the
+# /{product_id} routes so "stores" isn't read as a product id.
+@router.get("/stores", response_model=list[Store])
+def list_stores(conn: psycopg.Connection = Depends(get_conn)):
+    """Every store Tagvello checks: physical stores first, then online stores."""
+    return conn.execute(
+        """
+        SELECT s.id AS store_id, s.name, s.city, r.name AS retailer, s.is_online
+        FROM stores s
+        JOIN retailers r ON s.retailer_id = r.id
+        ORDER BY s.is_online, s.id
+        """
+    ).fetchall()
+
+
 @router.get("/{product_id}/stores", response_model=list[StorePrice])
 def compare_stores(product_id: int, conn: psycopg.Connection = Depends(get_conn)):
     """Latest price at each store, cheapest first."""
@@ -69,11 +85,13 @@ def fetch_store_prices(conn:psycopg.Connection,product_ids:list[int]):
             FROM price_observations
             ORDER BY listing_id, observed_at DESC
         )
-        SELECT s.id AS store_id, s.city, latest.price, latest.regular_price,
+        SELECT s.id AS store_id, s.city, s.name AS store_name, r.name AS retailer, s.is_online, l.url,
+               latest.price, latest.regular_price,
                latest.promo_price, latest.observed_at, l.product_id
         FROM latest
-        JOIN listings l ON latest.listing_id = l.id
-        JOIN stores s   ON l.store_id = s.id
+        JOIN listings l  ON latest.listing_id = l.id
+        JOIN stores s    ON l.store_id = s.id
+        JOIN retailers r ON s.retailer_id = r.id
         WHERE l.product_id = ANY(%s)
         ORDER BY l.product_id, latest.price, s.city
         """,
@@ -92,11 +110,13 @@ def price_history(
     _require_product(conn, product_id)
     return conn.execute(
         """
-        SELECT s.id AS store_id, s.city, COALESCE(po.promo_price, po.regular_price) AS price,
+        SELECT s.id AS store_id, s.city, s.name AS store_name, r.name AS retailer, s.is_online,
+        COALESCE(po.promo_price, po.regular_price) AS price,
         po.observed_at
         FROM price_observations po
         JOIN listings l ON po.listing_id = l.id
         JOIN stores s ON l.store_id = s.id
+        JOIN retailers r ON s.retailer_id = r.id
         WHERE l.product_id = %s AND po.observed_at > NOW() - make_interval(days => %s)
         ORDER BY po.observed_at, s.id;"""
         ,(product_id, days,)
@@ -142,6 +162,9 @@ def fetch_deal_stats(conn:psycopg.Connection, product_ids: list[int]):
         scored AS (
             SELECT
             s.city,
+            s.name AS store_name,
+            r.name AS retailer,
+            s.is_online,
             s.id AS store_id,
             latest.price,
             stats.avg_30d,
@@ -159,6 +182,7 @@ def fetch_deal_stats(conn:psycopg.Connection, product_ids: list[int]):
             JOIN stats      ON latest.listing_id = stats.listing_id
             JOIN listings l ON stats.listing_id = l.id
             JOIN stores s   ON l.store_id = s.id
+            JOIN retailers r ON s.retailer_id = r.id
             WHERE l.product_id = ANY(%s)
         )
         SELECT 

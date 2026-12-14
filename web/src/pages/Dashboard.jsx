@@ -6,7 +6,7 @@ import { CheckIcon, PlusIcon } from "../components/Icons";
 import NotifyToggle from "../components/NotifyToggle";
 import { api } from "../lib/api";
 import { authConfigured, signIn } from "../lib/auth";
-import { checkedLabel, isStale, money, storeName } from "../lib/format";
+import { bestStoreName, checkedLabel, isStale, money } from "../lib/format";
 import { tintFor } from "../lib/sample";
 import { dealOf, windowLabel } from "../lib/deal";
 import useLoad from "../lib/useLoad";
@@ -224,7 +224,8 @@ export default function Dashboard() {
     const statsFor = (id) => allStats.filter((x) => x.product_id === id);
     return items.map((it) => {
       const rows = statsFor(it.product_id);
-      const s = rows.find((x) => x.city === it.best_store) || rows[0];
+      const s =
+        rows.find((x) => (it.best_store_name ? x.store_name === it.best_store_name : x.city === it.best_store)) || rows[0];
       return {
         ...it,
         target: byProduct[it.product_id]?.target_price ?? null,
@@ -297,7 +298,7 @@ export default function Dashboard() {
     <div className="dash">
       <div className="dash-title">
         <h1>Your groceries</h1>
-        <p className="muted">{checkedLabel(lastChecked)} at {new Set(items.map((i) => i.best_store).filter(Boolean)).size || "your"} nearby stores.</p>
+        <p className="muted">{checkedLabel(lastChecked)} at every store you follow.</p>
       </div>
 
       {q && (
@@ -337,7 +338,7 @@ export default function Dashboard() {
                   <div className="feature-price">
                     <strong className="num">{money(featured.best_price)}</strong>
                     <span>
-                      at {storeName(featured.best_store)}
+                      at {bestStoreName(featured)}
                       {featured.pct < 0 && <>, <span className="num">{Math.abs(featured.pct).toFixed(0)}%</span> below usual</>}
                     </span>
                   </div>
@@ -402,7 +403,7 @@ export default function Dashboard() {
                         <Link to={`${base}/product/${it.product_id}`} className="pcard-name">{it.name}</Link>
                         <div className="pcard-row">
                           <strong className="num">{money(it.best_price)}</strong>
-                          <span className="muted">{it.best_store ? storeName(it.best_store) : "No store yet"}</span>
+                          <span className="muted" title={bestStoreName(it) || undefined}>{it.best_store || bestStoreName(it) || "No store yet"}</span>
                         </div>
                         {it.deal && (
                           <span className={`pcard-deal deal-${it.deal.kind}`} title={`${it.deal.advice}. ${it.deal.reason}`}>

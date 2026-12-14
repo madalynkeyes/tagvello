@@ -5,7 +5,7 @@ import Photo from "../components/Photo";
 import NotifyToggle from "../components/NotifyToggle";
 import { tintFor } from "../lib/sample";
 import { api } from "../lib/api";
-import { money, storeName } from "../lib/format";
+import { bestStoreName, money } from "../lib/format";
 import useLoad from "../lib/useLoad";
 
 export default function Alerts() {
@@ -89,7 +89,7 @@ export default function Alerts() {
                 <Photo src={a.item?.image_url} tint={tintFor(a.product_id)} className="row-photo" iconSize={20} />
                 <Link to={`${base}/product/${a.product_id}`} className="item-name">
                   <strong>{a.item?.name || `Product ${a.product_id}`}</strong>
-                  <span>{a.item?.best_store ? `Best now: ${money(best)} at ${storeName(a.item.best_store)}` : "Waiting for the first price check"}</span>
+                  <span>{bestStoreName(a.item) ? `Best now: ${money(best)} at ${bestStoreName(a.item)}` : "Waiting for the first price check"}</span>
                 </Link>
                 <div className="item-target">
                   <span className="item-label">Target</span>

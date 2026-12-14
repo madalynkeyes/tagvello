@@ -120,6 +120,7 @@ export function sampleWatchlist() {
       image_url: p.image_url,
       best_price: best.price,
       best_store: best.city,
+      best_store_name: `${best.city} Smith's`,
       last_checked_at: daysAgo(0),
     };
   });

@@ -1238,7 +1238,7 @@
 
 .store-pills {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 8px;
 }
 
@@ -1259,8 +1259,20 @@
   transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease;
 }
 
-.store-pill-city {
-  white-space: nowrap;
+/* Two-line label: where (city or "Online"), then whose store. Long city names
+   like "Saratoga Springs" wrap onto two lines instead of spilling out of the box. */
+.store-pill-place {
+  max-width: 100%;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.store-pill-brand {
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 .store-pill-price {
@@ -1268,6 +1280,27 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 6px;
+  margin-top: auto;   /* prices line up even when a city wraps */
+  padding-top: 4px;
+}
+
+.store-pill-none {
+  font-size: 12px;
+  font-style: italic;
+}
+
+.store-pill:disabled {
+  border-style: dashed;
+  background: transparent;
+  cursor: default;
+  opacity: 0.7;
+}
+
+.store-link {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .store-pill .num {
@@ -1276,7 +1309,7 @@
   color: var(--ink);
 }
 
-.store-pill:hover {
+.store-pill:hover:not(:disabled) {
   border-color: var(--stone-2);
 }
 
@@ -1286,7 +1319,8 @@
   color: #c9cddb;
 }
 
-.store-pill[aria-checked="true"] .num {
+.store-pill[aria-checked="true"] .num,
+.store-pill[aria-checked="true"] .store-pill-place {
   color: #fff;
 }
 

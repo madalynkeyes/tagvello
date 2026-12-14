@@ -5,7 +5,7 @@ import Photo from "../components/Photo";
 import PriceLine from "../components/PriceLine";
 import { ArrowLeft, CheckIcon, TrashIcon } from "../components/Icons";
 import { api } from "../lib/api";
-import { checkedLabel, isStale, money, storeName } from "../lib/format";
+import { checkedLabel, isStale, money, storeName, storeParts, storesSummary } from "../lib/format";
 import { tintFor } from "../lib/sample";
 import useLoad from "../lib/useLoad";
 import NotifyToggle from "../components/NotifyToggle";
@@ -23,10 +23,10 @@ function Range({ stat }) {
     <div className="range-block">
       <p className="range-sentence">
         {Math.abs(pct) < 0.5 ? (
-          <>Right at its {avgLabel} at {storeName(stat.city)}.</>
+          <>Right at its {avgLabel} at {storeName(stat)}.</>
         ) : (
           <>
-            <span className="num">{Math.abs(pct).toFixed(1)}%</span> {pct < 0 ? "below" : "above"} its {avgLabel} at {storeName(stat.city)}.
+            <span className="num">{Math.abs(pct).toFixed(1)}%</span> {pct < 0 ? "below" : "above"} its {avgLabel} at {storeName(stat)}.
           </>
         )}
       </p>
@@ -127,24 +127,24 @@ function DealVerdict({ deal }) {
 }
 
 // "Price facts": a nutrition-label style summary of what Tagvello has recorded.
-function PriceFacts({ best, bestStat, storeCount, target }) {
+function PriceFacts({ best, bestStat, checkedStores, target }) {
   if (!best) return null;
   const regular = Number(best.regular_price);
   const price = Number(best.price);
   const save = regular - price;
   const rows = [
     ["Regular price", money(regular)],
-    ["Best price today", `${money(price)} at ${best.city}`],
+    ["Best price today", `${money(price)} at ${storeName(best)}`],
     ["You'd save", save > 0 ? `${money(save)} (${Math.round((save / regular) * 100)}%)` : "Not on sale"],
     bestStat && [windowLabel(bestStat).isPartial ? `Low ${windowLabel(bestStat).short}` : "30-day low", money(bestStat.low_30d)],
     bestStat && [windowLabel(bestStat).isPartial ? `Average ${windowLabel(bestStat).short}` : "30-day average", money(bestStat.avg_30d)],
     target && ["Your target", money(target)],
-    ["Stores checked", `${storeCount} Smith's, every morning`],
+    ["Stores checked daily", storesSummary(checkedStores)],
   ].filter(Boolean);
   return (
     <section className="facts-label" aria-labelledby="facts-title">
       <h2 id="facts-title">Price facts</h2>
-      <p className="facts-sub">Recorded by Tagvello at {best.city} Smith's</p>
+      <p className="facts-sub">Recorded by Tagvello at {storeName(best)}</p>
       <dl>
         {rows.map(([k, v]) => (
           <div key={k}>
@@ -169,12 +169,13 @@ export default function Product() {
   const [removeError, setRemoveError] = useState("");
 
   const data = useLoad(async () => {
-    const [items, alerts, stores, history, stats] = await Promise.all([
+    const [items, alerts, stores, history, stats, allStores] = await Promise.all([
       api.watchlist(demo),
       api.alerts(demo),
       api.stores(productId, demo),
       api.history(productId, demo),
       api.stats(productId, demo),
+      api.allStores(demo).catch(() => []), // older API without the route: show priced stores only
     ]);
     return {
       item: items.find((i) => i.product_id === productId),
@@ -182,6 +183,7 @@ export default function Product() {
       stores,
       history,
       stats,
+      allStores,
     };
   }, [productId, demo]);
 
@@ -193,12 +195,23 @@ export default function Product() {
     if (!d) return [];
     const byStore = new Map();
     for (const p of d.history) {
-      if (!byStore.has(p.store_id)) byStore.set(p.store_id, { key: p.store_id, label: p.city, points: [] });
+      if (!byStore.has(p.store_id)) byStore.set(p.store_id, { key: p.store_id, label: storeParts(p).place, points: [] });
       byStore.get(p.store_id).points.push({ t: p.observed_at, price: p.price });
     }
     // Only the selected store: the store buttons above switch between them.
     return [...byStore.values()].filter((s) => s.key === focusId).map((s) => ({ ...s, emphasis: true }));
   }, [d, focusId]);
+
+  // One box per store: stores with a price (cheapest first), then the rest, so every
+  // store Tagvello checks has a box even before it has a price for this product.
+  const boxes = useMemo(() => {
+    if (!d) return [];
+    const priced = new Set(d.stores.map((s) => s.store_id));
+    const unpriced = (d.allStores || [])
+      .filter((s) => !priced.has(s.store_id))
+      .map((s) => ({ ...s, store_name: s.name, price: null }));
+    return [...d.stores, ...unpriced];
+  }, [d]);
 
   if (data.status === "loading") {
     return (
@@ -263,7 +276,12 @@ export default function Product() {
               </div>
             )}
           </section>
-          <PriceFacts best={best} bestStat={d.stats.find((x) => x.store_id === best?.store_id)} storeCount={d.stores.length} target={target} />
+          <PriceFacts
+            best={best}
+            bestStat={d.stats.find((x) => x.store_id === best?.store_id)}
+            checkedStores={d.allStores?.length ? d.allStores : d.stores}
+            target={target}
+          />
         </div>
 
         <section className="pdp-details" aria-labelledby="pdp-title">
@@ -275,8 +293,16 @@ export default function Product() {
             {onSale && <s className="num">{money(store.regular_price)}</s>}
           </div>
           <p className="muted">
-            {store ? storeName(store.city) : "No prices yet"}
+            {store ? storeName(store) : "No prices yet"}
             {store && <>, {stale ? "price may be out of date" : checkedLabel(store.observed_at).toLowerCase()}</>}
+            {store?.url && (
+              <>
+                {" · "}
+                <a className="store-link" href={store.url} target="_blank" rel="noopener noreferrer">
+                  View on {storeName(store)}<span aria-hidden="true"> ↗</span>
+                </a>
+              </>
+            )}
           </p>
 
           {deal && <DealVerdict deal={deal} />}
@@ -284,21 +310,34 @@ export default function Product() {
           <div className="detail-group">
             <span className="detail-label" id="store-label">Store</span>
             <div className="store-pills" role="radiogroup" aria-labelledby="store-label">
-              {d.stores.map((s, i) => (
-                <button
-                  key={s.store_id}
-                  role="radio"
-                  aria-checked={s.store_id === focusId}
-                  className="store-pill"
-                  onClick={() => setFocus(s.store_id)}
-                >
-                  <span className="store-pill-city">{s.city}</span>
-                  <span className="store-pill-price">
-                    <span className="num">{money(s.price)}</span>
-                    {i === 0 && <span className="store-pill-best">Lowest</span>}
-                  </span>
-                </button>
-              ))}
+              {boxes.map((s, i) => {
+                const { place, brand } = storeParts(s);
+                const noPrice = s.price == null;
+                return (
+                  <button
+                    key={s.store_id}
+                    role="radio"
+                    aria-checked={s.store_id === focusId}
+                    aria-label={noPrice ? `${storeName(s)}, no price yet` : `${storeName(s)}, ${money(s.price)}`}
+                    className="store-pill"
+                    disabled={noPrice}
+                    onClick={() => setFocus(s.store_id)}
+                  >
+                    <span className="store-pill-place">{place}</span>
+                    <span className="store-pill-brand">{brand}</span>
+                    <span className="store-pill-price">
+                      {noPrice ? (
+                        <span className="store-pill-none">No price</span>
+                      ) : (
+                        <>
+                          <span className="num">{money(s.price)}</span>
+                          {i === 0 && <span className="store-pill-best">Lowest</span>}
+                        </>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -323,7 +362,7 @@ export default function Product() {
       <section className="panel pdp-history" aria-labelledby="history-title">
         <div className="panel-head">
           <h2 id="history-title">Price history</h2>
-          <span className="muted">{storeName(store?.city)}, last 8 weeks. Pick another store above to compare.</span>
+          <span className="muted">{storeName(store)}, last 8 weeks. Pick another store above to compare.</span>
         </div>
         <div className="pdp-history-grid">
           {series.length ? (
@@ -333,7 +372,7 @@ export default function Product() {
               height={280}
               endLabel
               area
-              label={`Price history at ${storeName(store?.city)}${target ? `, with your ${money(target)} target` : ""}`}
+              label={`Price history at ${storeName(store)}${target ? `, with your ${money(target)} target` : ""}`}
             />
           ) : (
             <p className="empty-inline muted">The first price check runs tomorrow morning. The chart fills in from there.</p>

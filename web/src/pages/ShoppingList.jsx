@@ -4,6 +4,9 @@ import { useBase, useDemo } from "../components/AppShell";
 import Photo from "../components/Photo";
 import { api } from "../lib/api";
 import { money, storeName } from "../lib/format";
+
+// The store fields a group keeps from a price row, for names and the online label.
+const storeOf = (p) => ({ store_id: p.store_id, city: p.city, store_name: p.store_name, retailer: p.retailer, is_online: p.is_online });
 import { tintFor } from "../lib/sample";
 import useLoad from "../lib/useLoad";
 
@@ -13,7 +16,7 @@ function downloadCsv(groups, total) {
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const rows = [["Store", "Item", "Size", "Price", "On sale"]];
   for (const g of groups) {
-    for (const r of g.rows) rows.push([storeName(g.city), r.name, r.size || "", Number(r.price).toFixed(2), r.onSale ? "yes" : ""]);
+    for (const r of g.rows) rows.push([storeName(g), r.name, r.size || "", Number(r.price).toFixed(2), r.onSale ? "yes" : ""]);
   }
   rows.push(["", "Total", "", total.toFixed(2), ""]);
   const blob = new Blob([rows.map((r) => r.map(esc).join(",")).join("\n")], { type: "text/csv" });
@@ -48,7 +51,7 @@ export default function ShoppingList() {
     const byStore = new Map();
     for (const it of chosen) {
       for (const p of it.prices) {
-        if (!byStore.has(p.store_id)) byStore.set(p.store_id, { store_id: p.store_id, city: p.city, total: 0, carried: 0, atTarget: 0 });
+        if (!byStore.has(p.store_id)) byStore.set(p.store_id, { ...storeOf(p), total: 0, carried: 0, atTarget: 0 });
         const s = byStore.get(p.store_id);
         s.total += Number(p.price);
         s.carried += 1;
@@ -68,7 +71,7 @@ export default function ShoppingList() {
     for (const it of chosen) {
       const p = mode === "one" ? it.prices.find((x) => x.store_id === activeStore?.store_id) : it.prices[0]; // prices come cheapest first
       if (!p) continue;
-      if (!out.has(p.store_id)) out.set(p.store_id, { store_id: p.store_id, city: p.city, rows: [] });
+      if (!out.has(p.store_id)) out.set(p.store_id, { ...storeOf(p), rows: [] });
       out.get(p.store_id).rows.push({
         product_id: it.product_id,
         name: short(it.name),
@@ -154,8 +157,9 @@ export default function ShoppingList() {
                     }}
                   >
                     <span className="where-rank-name">
-                      <strong>{storeName(s.city)}</strong>
+                      <strong>{storeName(s)}</strong>
                       <span className="muted">
+                        {s.is_online && <>Online, </>}
                         {s.carried === chosen.length ? "Has everything" : `Has ${s.carried} of ${chosen.length}`}
                         {s.atTarget > 0 && <>, {s.atTarget} at your target</>}
                       </span>
@@ -174,16 +178,16 @@ export default function ShoppingList() {
             <p className="muted small shop-hint">
               {mode === "split"
                 ? splitSaves > 0.005
-                  ? <>Splitting the trip saves <strong className="num">{money(splitSaves)}</strong> over shopping only at {storeName(bestStore.city)}.</>
+                  ? <>Splitting the trip saves <strong className="num">{money(splitSaves)}</strong> over shopping only at {storeName(bestStore)}.</>
                   : "Each item is listed at whichever store has it cheapest today."
-                : `One stop: everything at ${storeName(activeStore?.city)}. Pick another store above to compare.`}
+                : `One stop: everything at ${storeName(activeStore)}. Pick another store above to compare.`}
             </p>
           </section>
 
           <section className="panel shop-list" aria-labelledby="list-title">
             <div className="panel-head">
               <h2 id="list-title">
-                {!groups.length ? "Your trip" : mode === "one" ? storeName(activeStore?.city) : `${groups.length} ${groups.length === 1 ? "store" : "stores"}`}
+                {!groups.length ? "Your trip" : mode === "one" ? storeName(activeStore) : `${groups.length} ${groups.length === 1 ? "store" : "stores"}`}
               </h2>
               <span className="print-only muted">Tagvello, prices checked {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
               <span className="shop-select no-print">
@@ -199,7 +203,7 @@ export default function ShoppingList() {
               <div key={g.store_id} className="shop-group">
                 {(mode === "split" || groups.length > 1) && (
                   <h3 className="shop-group-head">
-                    {storeName(g.city)}
+                    {storeName(g)}
                     <span className="num">{money(g.rows.reduce((s, r) => s + r.price, 0))}</span>
                   </h3>
                 )}
@@ -245,7 +249,7 @@ export default function ShoppingList() {
                       <Photo src={it.image_url} alt="" tint={tintFor(it.product_id)} className="shop-thumb" iconSize={14} />
                       <span className="shop-name">
                         <Link to={`${base}/product/${it.product_id}`}>{short(it.name)}</Link>
-                        <span className="muted">{it.prices.length ? [it.size, `from ${storeName(it.prices[0].city)}`].filter(Boolean).join(" · ") : "No prices yet"}</span>
+                        <span className="muted">{it.prices.length ? [it.size, `from ${storeName(it.prices[0])}`].filter(Boolean).join(" · ") : "No prices yet"}</span>
                       </span>
                       <span className="shop-price num">{it.prices.length ? money(it.prices[0].price) : "—"}</span>
                     </li>

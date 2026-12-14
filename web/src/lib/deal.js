@@ -42,7 +42,7 @@ export function dealOf(stat) {
   const c = COPY[rec] || COPY.fair;
   const price = money(stat.price);
   const avg = money(stat.avg_30d);
-  const where = storeName(stat.city);
+  const where = storeName(stat);
   const pct = Math.abs(Number(stat.pct_vs_avg)).toFixed(0);
   const w = windowLabel(stat);
   const since = w.isPartial ? ` ${w.short}` : " in 30 days";

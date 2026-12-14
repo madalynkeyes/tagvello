@@ -43,7 +43,7 @@ def fetch_watchlist(
         ),
         best AS (                          
             SELECT DISTINCT ON (l.product_id)
-                l.product_id, latest.price, s.city
+                l.product_id, latest.price, s.city, s.name
             FROM latest
             JOIN listings l ON latest.listing_id = l.id
             JOIN stores s   ON l.store_id = s.id
@@ -55,7 +55,7 @@ def fetch_watchlist(
             GROUP BY product_id
         )
         SELECT p.id AS product_id, p.name, p.brand, p.size, p.image_url,
-               best.price AS best_price, best.city AS best_store,
+               best.price AS best_price, best.city AS best_store, best.name AS best_store_name,
                checked.last_checked_at
         FROM watchlist w
         JOIN products p   ON w.product_id = p.id

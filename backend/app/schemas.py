@@ -27,6 +27,10 @@ class SearchResult(BaseModel):
 class StorePrice(BaseModel):
     store_id: int
     city: str | None
+    store_name: str | None = None      # e.g. "Provo Smith's", "Walmart.com"
+    retailer: str | None = None        # e.g. "Smith's", "Walmart"
+    is_online: bool = False            # true = a website (Walmart.com), not a building
+    url: str | None = None             # the listing's product page, when the retailer gives one
     price: Decimal
     regular_price: Decimal
     promo_price: Decimal | None
@@ -38,14 +42,29 @@ class PricePoint(BaseModel):
     """One dot on the price-history chart."""
     store_id: int
     city: str | None
+    store_name: str | None = None      # e.g. "Provo Smith's", "Walmart.com"
+    retailer: str | None = None        # e.g. "Smith's", "Walmart"
+    is_online: bool = False            # true = a website (Walmart.com), not a building
     price: Decimal
     observed_at: datetime
+
+
+class Store(BaseModel):
+    """One store Tagvello checks."""
+    store_id: int
+    name: str
+    city: str | None
+    retailer: str
+    is_online: bool
 
 
 class DealStats(BaseModel):
     """Query 5 for one product at one store."""
     store_id: int
     city: str | None
+    store_name: str | None = None      # e.g. "Provo Smith's", "Walmart.com"
+    retailer: str | None = None        # e.g. "Smith's", "Walmart"
+    is_online: bool = False            # true = a website (Walmart.com), not a building
     price: Decimal
     avg_30d: Decimal
     low_30d: Decimal
@@ -74,7 +93,8 @@ class WatchlistItem(BaseModel):
     size: str | None
     image_url: str | None
     best_price: Decimal | None         # cheapest latest price across stores
-    best_store: str | None             # city of that store
+    best_store: str | None             # city of that store (NULL for an online store)
+    best_store_name: str | None = None # full name of that store, e.g. "Provo Smith's" or "Walmart.com"
     last_checked_at: datetime | None
 
 
