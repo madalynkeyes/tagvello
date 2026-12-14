@@ -17,6 +17,7 @@ For RDS, point DATABASE_URL at it for just this run (PowerShell):
 
 import os
 import sys
+import time
 from pathlib import Path
 
 import psycopg
@@ -29,6 +30,8 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")   # doesn't override a
 from app.catalog import add_walmart_listing  # noqa: E402
 from app.pricing import finish_run, quote_from_walmart, record_price, start_run  # noqa: E402
 from app.walmart import WalmartClient, WalmartError  # noqa: E402
+
+PAUSE_SECONDS = 1.0     # between lookups; Walmart answers 429 Too Many Requests if we go faster
 
 
 def main() -> None:
@@ -53,7 +56,9 @@ def main() -> None:
 
         run_id = None
         found = priced = errors = 0
-        for p in products:
+        for i, p in enumerate(products):
+            if i:
+                time.sleep(PAUSE_SECONDS)
             try:
                 item = walmart.get_by_upc(p["gtin"])
             except WalmartError as e:
