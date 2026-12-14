@@ -43,7 +43,7 @@ class WalmartItem:
     """One walmart.com item."""
 
     item_id: str                    # Walmart itemId -> listings.external_product_id
-    upc: str | None                 # 12-digit UPC as Walmart sends it (see normalize_upc)
+    upc: str | None                 # UPC-A as Walmart sends it (compare with to_upca)
     name: str                       # -> products.name
     brand: str | None
     size: str | None
@@ -58,17 +58,30 @@ class WalmartItem:
 # --- helpers -----------------------------------------------------------------
 
 
-def normalize_upc(upc: str | None) -> str | None:
-    """Make Kroger and Walmart UPCs comparable.
+def upc_check_digit(first11: str) -> str:
+    """UPC-A check digit: 3x the digits in odd positions + the even ones, then round up to 10."""
+    odd = sum(int(d) for d in first11[0::2])
+    even = sum(int(d) for d in first11[1::2])
+    return str((10 - (odd * 3 + even) % 10) % 10)
 
-    Kroger sends 13 digits zero-padded ("0001111060903"); Walmart usually sends the
-    12-digit UPC-A ("001111060903"). Stripping leading zeros gives one key for both.
-    Use this when matching, and decide separately which form to store in products.gtin.
+
+def to_upca(upc: str | None) -> str | None:
+    """Turn a Kroger or Walmart UPC into the 12-digit UPC-A printed on the package.
+
+    Kroger sends 13 digits, zero-padded, WITHOUT the check digit:
+        "0001111050158" -> pad + "01111050158" (0 | 11110 = Kroger brand | 50158) -> add check -> "011110501585"
+    Walmart sends the normal 12-digit UPC-A (check digit included), sometimes without leading zeros.
+    Use this as the matching key between retailers.
     """
     if not upc:
         return None
     digits = "".join(ch for ch in upc if ch.isdigit())
-    return digits.lstrip("0") or None
+    if len(digits) == 13:                       # Kroger style: no check digit
+        first11 = digits[-11:]
+        return first11 + upc_check_digit(first11)
+    if 0 < len(digits) <= 12:                   # already UPC-A; restore dropped leading zeros
+        return digits.zfill(12)
+    return None
 
 
 def _money(value: Any) -> Decimal | None:
@@ -196,12 +209,17 @@ class WalmartClient:
         return items
 
     def get_by_upc(self, upc: str) -> WalmartItem | None:
-        """Look up by UPC. Walmart wants the 12-digit form, so a 13-digit Kroger UPC
-        with a leading zero is trimmed first."""
-        digits = "".join(ch for ch in upc if ch.isdigit())
-        if len(digits) == 13 and digits.startswith("0"):
-            digits = digits[1:]
-        body = self._get("/items", {"upc": digits})
+        """Look up by UPC (Kroger or Walmart style). Returns None if Walmart doesn't sell it.
+        Walmart answers an unknown UPC with a 400 "not found", not a 404."""
+        upca = to_upca(upc)
+        if not upca:
+            return None
+        try:
+            body = self._get("/items", {"upc": upca})
+        except WalmartError as e:
+            if "(400)" in str(e):
+                return None
+            raise
         items = body.get("items", [])
         return parse_item(items[0]) if items else None
 

@@ -6,7 +6,7 @@ from decimal import Decimal
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from app.walmart import WalmartClient, normalize_upc, parse_item, sign
+from app.walmart import WalmartClient, WalmartError, parse_item, sign, to_upca
 
 
 def test_signature_verifies_with_public_key():
@@ -50,7 +50,45 @@ def test_parse_item_missing_fields():
     assert item.name == ""
 
 
-def test_normalize_upc_matches_kroger_and_walmart():
-    assert normalize_upc("0001111060903") == normalize_upc("001111060903")
-    assert normalize_upc(None) is None
-    assert normalize_upc("0000") is None
+def test_to_upca_kroger_adds_check_digit():
+    # Kroger brand: 0 | 11110 | 50158, check digit 5
+    assert to_upca("0001111050158") == "011110501585"
+
+
+def test_to_upca_matches_kroger_and_walmart():
+    assert to_upca("0001111050158") == to_upca("011110501585")
+    assert to_upca("11110501585") == "011110501585"          # Walmart sometimes drops leading zeros
+    assert to_upca(None) is None
+    assert to_upca("") is None
+
+
+class FakeResponse:
+    def __init__(self, status, text=""):
+        self.status_code, self.text, self.headers = status, text, {}
+
+
+class FakeSession:
+    def __init__(self, response):
+        self.response, self.params = response, None
+
+    def get(self, url, headers, params, timeout):
+        self.params = params
+        return self.response
+
+
+def test_get_by_upc_not_found_400_returns_none():
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    session = FakeSession(FakeResponse(400, '{"errors":[{"message":"UPC not found"}]}'))
+    client = WalmartClient("c", key, session=session)
+    assert client.get_by_upc("0001111050158") is None
+    assert session.params == {"upc": "011110501585"}           # sent as UPC-A
+
+
+def test_other_errors_still_raise():
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    client = WalmartClient("c", key, session=FakeSession(FakeResponse(403, "forbidden")), max_retries=0)
+    try:
+        client.get_by_upc("011110501585")
+        assert False, "expected WalmartError"
+    except WalmartError:
+        pass

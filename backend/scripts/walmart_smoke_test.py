@@ -19,7 +19,7 @@ from dotenv import load_dotenv
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-from app.walmart import WalmartClient, WalmartError, normalize_upc  # noqa: E402
+from app.walmart import WalmartClient, WalmartError, to_upca  # noqa: E402
 
 
 def main() -> None:
@@ -52,13 +52,13 @@ def main() -> None:
         print(f"   {'Found: ' + again.name[:60] + f' ${again.sale_price}' if again else 'Not found'}")
 
     if kroger_upc:
-        print(f"\n3. Does Walmart sell Kroger UPC {kroger_upc}?")
+        print(f"\n3. Does Walmart sell Kroger UPC {kroger_upc} (UPC-A {to_upca(kroger_upc)})?")
         match = client.get_by_upc(kroger_upc)
         if match:
-            same = normalize_upc(match.upc) == normalize_upc(kroger_upc)
-            print(f"   Yes: {match.name[:60]} ${match.sale_price} (UPCs match after normalizing: {same})")
+            same = to_upca(match.upc) == to_upca(kroger_upc)
+            print(f"   Yes: {match.name[:60]} ${match.sale_price} (same UPC-A: {same})")
         else:
-            print("   Not found on walmart.com")
+            print("   Not found on walmart.com (store brands like Kroger's won't be there)")
 
     print("\nWalmart API is working.")
 
