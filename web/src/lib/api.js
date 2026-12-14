@@ -129,6 +129,8 @@ export const api = {
     demo
       ? wait(150).then(() => sampleStores.map((s) => ({ ...s, name: `${s.city} Smith's`, retailer: "Smith's", is_online: false })))
       : request("/products/stores", { auth: false }),
+  // Product page links per store, including stores without a price (older API: none).
+  links: (id, demo) => (demo ? wait(150).then(() => []) : request(`/products/${id}/links`, { auth: false })),
   stores: (id, demo) => (demo ? wait(200).then(() => sampleStorePrices(id)) : request(`/products/${id}/stores`, { auth: false })),
   history: (id, demo) => (demo ? wait(200).then(() => sampleHistory(id)) : request(`/products/${id}/history`, { auth: false })),
   stats: (id, demo) => (demo ? wait(200).then(() => sampleStats(id)) : request(`/products/${id}/stats`, { auth: false })),

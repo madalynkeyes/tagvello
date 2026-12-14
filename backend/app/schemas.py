@@ -49,6 +49,12 @@ class PricePoint(BaseModel):
     observed_at: datetime
 
 
+class ListingLink(BaseModel):
+    """A link to a product's page at one store, whether or not Tagvello has a price there."""
+    store_id: int
+    url: str
+
+
 class Store(BaseModel):
     """One store Tagvello checks."""
     store_id: int

@@ -169,13 +169,14 @@ export default function Product() {
   const [removeError, setRemoveError] = useState("");
 
   const data = useLoad(async () => {
-    const [items, alerts, stores, history, stats, allStores] = await Promise.all([
+    const [items, alerts, stores, history, stats, allStores, links] = await Promise.all([
       api.watchlist(demo),
       api.alerts(demo),
       api.stores(productId, demo),
       api.history(productId, demo),
       api.stats(productId, demo),
       api.allStores(demo).catch(() => []), // older API without the route: show priced stores only
+      api.links(productId, demo).catch(() => []),
     ]);
     return {
       item: items.find((i) => i.product_id === productId),
@@ -184,6 +185,7 @@ export default function Product() {
       history,
       stats,
       allStores,
+      links,
     };
   }, [productId, demo]);
 
@@ -209,7 +211,12 @@ export default function Product() {
     const priced = new Set(d.stores.map((s) => s.store_id));
     const unpriced = (d.allStores || [])
       .filter((s) => !priced.has(s.store_id))
-      .map((s) => ({ ...s, store_name: s.name, price: null }));
+      .map((s) => ({
+        ...s,
+        store_name: s.name,
+        price: null,
+        url: (d.links || []).find((l) => l.store_id === s.store_id)?.url,
+      }));
     return [...d.stores, ...unpriced];
   }, [d]);
 
@@ -319,6 +326,26 @@ export default function Product() {
               {boxes.map((s, i) => {
                 const { place, brand } = storeParts(s);
                 const noPrice = s.price == null;
+                if (noPrice && s.url) {
+                  // No price Tagvello can trust (e.g. an outside seller has the Walmart listing),
+                  // but the store's own page shows one: link to it instead of a dead box.
+                  return (
+                    <a
+                      key={s.store_id}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="store-pill store-pill-out"
+                      aria-label={`See today's price at ${storeName(s)} (opens ${storeName(s)})`}
+                    >
+                      <span className="store-pill-place">{place}</span>
+                      <span className="store-pill-brand">{brand}</span>
+                      <span className="store-pill-price">
+                        <span className="store-pill-see">See price<span aria-hidden="true"> ↗</span></span>
+                      </span>
+                    </a>
+                  );
+                }
                 return (
                   <button
                     key={s.store_id}

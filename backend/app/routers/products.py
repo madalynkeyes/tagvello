@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.db import get_conn
 from app.deps import get_kroger
 from app.kroger import KrogerClient
-from app.schemas import DealStats, PricePoint, SearchResult, Store, StorePrice
+from app.schemas import DealStats, ListingLink, PricePoint, SearchResult, Store, StorePrice
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -63,6 +63,22 @@ def list_stores(conn: psycopg.Connection = Depends(get_conn)):
         JOIN retailers r ON s.retailer_id = r.id
         ORDER BY s.is_online, s.id
         """
+    ).fetchall()
+
+
+@router.get("/{product_id}/links", response_model=list[ListingLink])
+def product_links(product_id: int, conn: psycopg.Connection = Depends(get_conn)):
+    """Product page links at every store that has one, including stores with no price
+    yet (e.g. Walmart.com when an outside seller has the listing)."""
+    _require_product(conn, product_id)
+    return conn.execute(
+        """
+        SELECT DISTINCT ON (l.store_id) l.store_id, l.url
+        FROM listings l
+        WHERE l.product_id = %s AND l.url IS NOT NULL
+        ORDER BY l.store_id, l.id
+        """,
+        (product_id,),
     ).fetchall()
 
 

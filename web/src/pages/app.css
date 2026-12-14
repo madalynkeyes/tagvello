@@ -1300,6 +1300,19 @@
   margin-top: 4px;
 }
 
+.store-pill-out {
+  border-style: dashed;
+  text-decoration: none;
+}
+
+.store-pill-see {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .store-link {
   color: var(--ink);
   font-weight: 500;

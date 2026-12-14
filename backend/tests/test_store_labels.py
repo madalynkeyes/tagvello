@@ -67,3 +67,22 @@ def test_watchlist_best_store_name_when_smiths_is_cheapest(client, fake_kroger, 
 
     assert item["best_store_name"].endswith("Smith's")
     assert item["best_store"] in item["best_store_name"]  # city still filled for physical stores
+
+
+def test_links_include_walmart_without_a_price(client, conn, fake_kroger, fake_walmart, store_ids, walmart_store_id):
+    from dataclasses import replace
+    fake_kroger.upc_for[KROGER_ID] = KROGER_UPC
+    for store in store_ids:
+        fake_kroger.prices[store] = Decimal("4.99")
+    fake_walmart.add(replace(make_walmart_item(item_id="555", upc=UPCA, price="17.99"), sold_by_walmart=False))
+    item = client.post("/watchlist", json={"kroger_product_id": KROGER_ID}).json()
+
+    stores = client.get(f"/products/{item['product_id']}/stores").json()
+    links = {l["store_id"]: l["url"] for l in client.get(f"/products/{item['product_id']}/links").json()}
+
+    assert walmart_store_id not in {s["store_id"] for s in stores}        # no Walmart price...
+    assert links[walmart_store_id] == "https://www.walmart.com/ip/555"   # ...but still a link
+
+
+def test_links_404_for_unknown_product(client):
+    assert client.get("/products/999999/links").status_code == 404
