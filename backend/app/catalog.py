@@ -3,6 +3,8 @@
 import psycopg
 
 from app.kroger import KrogerProduct
+from app.upc import to_upca
+from app.walmart import WalmartItem
 
 
 def track_product(conn: psycopg.Connection, product: KrogerProduct) -> int:
@@ -33,7 +35,7 @@ def track_product(conn: psycopg.Connection, product: KrogerProduct) -> int:
         SET name = EXCLUDED.name, image_url = EXCLUDED.image_url
         RETURNING id
         """,
-        (product.description, product.brand, product.upc,
+        (product.description, product.brand, to_upca(product.upc),
          product.size, product.category, product.image_url),
     ).fetchone()["id"]
 
@@ -48,3 +50,28 @@ def track_product(conn: psycopg.Connection, product: KrogerProduct) -> int:
         )
 
     return product_id
+
+def add_walmart_listing(conn: psycopg.Connection, product_id: int, item: WalmartItem) -> int:
+    """Upsert the Walmart.com listing for a product Walmart sells. Returns the listing id."""
+    store = conn.execute(
+        """
+        SELECT s.id, s.retailer_id
+        FROM stores s
+        JOIN retailers r ON s.retailer_id = r.id
+        WHERE r.name = 'Walmart' AND s.is_online
+        """
+    ).fetchone()
+    if store is None:
+        raise RuntimeError("No Walmart.com store row. Run migrations/003_walmart.sql")
+    
+    return conn.execute(
+        """
+        INSERT INTO listings (product_id, retailer_id, store_id, external_product_id, url)
+        VALUES (%s, %s, %s, %s, %s)
+        ON CONFLICT (retailer_id, store_id, external_product_id)
+        DO UPDATE SET url = EXCLUDED.url
+        RETURNING id
+        """,
+        (product_id, store["retailer_id"], store["id"], item.item_id, item.url),
+    ).fetchone()["id"]
+    

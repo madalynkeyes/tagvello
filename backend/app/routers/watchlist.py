@@ -1,16 +1,19 @@
 """The signed-in user's watchlist."""
-
+import logging
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.auth import get_current_user
 from app.db import get_conn
-from app.deps import get_kroger
+from app.deps import get_kroger, get_walmart
 from app.kroger import KrogerClient, KrogerError
 from app.schemas import DealStats, StorePrice, WatchlistAdd, WatchlistItem
-from app.catalog import track_product
+from app.catalog import track_product, add_walmart_listing
 from app.pricing import record_first_prices
 from app.routers.products import fetch_deal_stats, fetch_store_prices
+from app.walmart import WalmartClient, WalmartError                # NEW
+
+log = logging.getLogger(__name__)                                  # NEW
 
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
@@ -80,9 +83,18 @@ def add_to_watchlist(
     user: dict = Depends(get_current_user),
     conn: psycopg.Connection = Depends(get_conn),
     kroger: KrogerClient = Depends(get_kroger),
+    walmart: WalmartClient = Depends(get_walmart),
 ):
     """Watch a product from a search result. Starts tracking it at every store."""
-    stores = conn.execute("SELECT external_location_id FROM stores ORDER BY id").fetchall()
+    stores = conn.execute(                                         # CHANGED: Kroger stores only
+        """
+        SELECT s.external_location_id
+        FROM stores s
+        JOIN retailers r ON s.retailer_id = r.id
+        WHERE r.name = 'Smith''s'
+        ORDER BY s.id
+        """
+    ).fetchall()
     product = None
     fetched = {}   # store location id -> Kroger response, reused for the first prices below
     failures = 0
@@ -102,7 +114,16 @@ def add_to_watchlist(
         raise HTTPException(status_code=503, detail=f"Couldn't reach {failures} of {len(stores)} stores. Try again in a minute.")
     if not product.upc:
         raise HTTPException(status_code=422,detail="This product has no UPC, so it can't be tracked")
+
+    walmart_item = None
+    try:
+        walmart_item = walmart.get_by_upc(product.upc)
+    except WalmartError:
+        log.exception("Walmart lookup failed for UPC %s",product.upc)
+
     product_id = track_product(conn,product)
+    if walmart_item is not None:
+        add_walmart_listing(conn,product_id,walmart_item)
     conn.execute(
         """
         INSERT INTO watchlist_items (user_id, product_id)
@@ -115,7 +136,7 @@ def add_to_watchlist(
     conn.commit()
     # A product new to Tagvello has no prices yet, so record a first price at every
     # store. Already-tracked products are skipped (no API calls).
-    record_first_prices(conn, kroger, product_id, fetched)
+    record_first_prices(conn, kroger, product_id, fetched,walmart_item)
     return fetch_watchlist(conn,user["id"],product_id)[0]
 
 def _watched_ids(conn: psycopg.Connection, user_id) -> list[int]:

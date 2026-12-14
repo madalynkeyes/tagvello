@@ -18,8 +18,9 @@ CREATE TABLE retailers (
 CREATE TABLE stores (
     id                    INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     retailer_id           INT  NOT NULL REFERENCES retailers (id),
-    external_location_id  TEXT NOT NULL,          -- Kroger locationId, e.g. '70600136'
+    external_location_id  TEXT NOT NULL,          -- Kroger locationId, e.g. '70600136'; 'online' for websites
     name                  TEXT NOT NULL,
+    is_online             BOOLEAN NOT NULL DEFAULT false, --true = website (no address), e.g. Walmart.com
     address_line1         TEXT,
     city                  TEXT,
     state                 TEXT,
@@ -31,7 +32,7 @@ CREATE TABLE products (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name        TEXT NOT NULL,
     brand       TEXT,
-    gtin        TEXT UNIQUE,                      -- UPC; NULL allowed if a source has none
+    gtin        TEXT UNIQUE,                      -- UPC-A; 12 digits with check digit
     size        TEXT,                             -- e.g. '32 oz'
     category    TEXT,
     image_url   TEXT,
@@ -72,7 +73,9 @@ CREATE TABLE price_observations (
     ingestion_run_id  BIGINT NOT NULL REFERENCES ingestion_runs(id),
     regular_price     NUMERIC(10,2) NOT NULL CHECK (regular_price >0),
     promo_price       NUMERIC(10,2) CHECK (promo_price > 0),            --NULL = no sale
-    observed_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    source            TEXT NOT NULL DEFAULT 'kroger_api'                -- where the price came from
+                      CHECK (source IN ('kroger_api', 'walmart_api', 'user_report')),
+    observed_at       TIMESTAMPTZ NOT NULL DEFAULT now(),         
     UNIQUE(listing_id, ingestion_run_id)
 );
 

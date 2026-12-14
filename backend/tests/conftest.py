@@ -1,6 +1,7 @@
-"""Shared test setup: a test database, a fake Kroger client, and a test client."""
+"""Shared test setup: a test database, fake Kroger and Walmart clients, and a test client."""
 
 import os
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -17,9 +18,11 @@ if not test_url or not test_url.endswith("_test"):
 os.environ["DATABASE_URL"] = test_url
 
 from app.main import app            # imported after, on purpose
-from app.deps import get_kroger
+from app.deps import get_kroger, get_walmart
 from app.auth import get_current_user
 from app.kroger import KrogerError,KrogerProduct
+from app.upc import to_upca
+from app.walmart import WalmartError, WalmartItem
 
 
 # 2. Clean database before every test
@@ -53,10 +56,14 @@ class FakeKroger:
         self.prices = {}
         self.calls = []
         self.fail_at = set()
+        self.upc_for = {}      # product id -> UPC to return (default "upc-<id>")
 
     def get_product(self,product_id,location_id):
         #record every call
         self.calls.append((product_id, location_id))
+        #Kroger rejects location ids that aren't store numbers (e.g. Walmart.com's "online")
+        if not location_id.isdigit():
+            raise KrogerError(f"invalid locationId {location_id}")
         #pretend Kroger timed out
         if location_id in self.fail_at:
             raise KrogerError(f"fake failure at store {location_id}")
@@ -66,7 +73,7 @@ class FakeKroger:
         #the product at this store's price
         return KrogerProduct(
             product_id=product_id,
-            upc=f"upc-{product_id}",
+            upc=self.upc_for.get(product_id, f"upc-{product_id}"),
             brand="Test Brand",
             description="Test Cheddar",
             size="2 lb",
@@ -87,9 +94,54 @@ def fake_kroger():
     app.dependency_overrides.clear()
 
 
+# 4b. Fake Walmart client
+def make_walmart_item(item_id="555", upc="011110501585", price="3.97", url=None, in_stock=True):
+    """A WalmartItem with sensible defaults, so tests only set what they care about."""
+    return WalmartItem(
+        item_id=item_id,
+        upc=upc,
+        name="Test Cheddar",
+        brand="Test Brand",
+        size="2 lb",
+        category="Food/Dairy/Cheese",
+        image_url=None,
+        sale_price=Decimal(price),
+        msrp=None,
+        in_stock=in_stock,
+        url=url or f"https://www.walmart.com/ip/{item_id}",
+    )
+
+
+class FakeWalmart:
+    # items: UPC-A -> WalmartItem (anything missing = Walmart doesn't sell it)
+    # calls: every UPC passed to get_by_upc, as given
+    # fail:  True = pretend Walmart is down
+    def __init__(self):
+        self.items = {}
+        self.calls = []
+        self.fail = False
+
+    def add(self, item):
+        self.items[to_upca(item.upc)] = item
+
+    def get_by_upc(self, upc):
+        self.calls.append(upc)
+        if self.fail:
+            raise WalmartError("fake Walmart outage")
+        return self.items.get(to_upca(upc))
+
+
+@pytest.fixture
+def fake_walmart():
+    fake = FakeWalmart()
+    app.dependency_overrides[get_walmart] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_walmart, None)
+
+
 # 5. Test client
 @pytest.fixture
-def client(fake_kroger):
+def client(fake_kroger, fake_walmart):
     return TestClient(app)
 
 
@@ -115,6 +167,23 @@ def login_as(conn):
 # 7. The fake needs a real store id to have a price
 @pytest.fixture
 def store_ids(conn):
-    #read the 4 seed stores so tests can use store_ids[0], store_ids[1], etc.
-    rows = conn.execute("SELECT external_location_id FROM stores ORDER BY id").fetchall()
+    # read the seeded Smith's stores (the ones Kroger answers for) so tests can use
+    # store_ids[0], store_ids[1], etc. Walmart.com is left out on purpose.
+    rows = conn.execute(
+        """
+        SELECT s.external_location_id
+        FROM stores s
+        JOIN retailers r ON s.retailer_id = r.id
+        WHERE r.name = 'Smith''s'
+        ORDER BY s.id
+        """
+    ).fetchall()
     return [row["external_location_id"] for row in rows]
+
+
+# 8. Tagvello's id for the Walmart.com store
+@pytest.fixture
+def walmart_store_id(conn):
+    return conn.execute(
+        "SELECT s.id FROM stores s JOIN retailers r ON s.retailer_id = r.id WHERE r.name = 'Walmart' AND s.is_online"
+    ).fetchone()["id"]

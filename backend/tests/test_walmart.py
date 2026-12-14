@@ -6,7 +6,8 @@ from decimal import Decimal
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from app.walmart import WalmartClient, WalmartError, parse_item, sign, to_upca
+from app.walmart import WalmartClient, WalmartError, parse_item, sign
+from app.upc import to_upca
 
 
 def test_signature_verifies_with_public_key():

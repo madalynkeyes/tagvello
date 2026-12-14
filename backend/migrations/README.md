@@ -6,6 +6,7 @@ Plain SQL files, run in order, each safe to run more than once (`IF NOT EXISTS`)
 |---|---|
 | `001_emails_enabled.sql` | Adds `users.emails_enabled` for the profile page's "pause all emails" switch |
 | `002_north_ogden_store.sql` | Adds the North Ogden Smith's (70600279) and a listing there for every product already tracked |
+| `003_walmart.sql` | Adds Walmart.com as a retailer and online store |
 
 ## Database migrations
 

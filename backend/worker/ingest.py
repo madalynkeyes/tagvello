@@ -16,7 +16,7 @@ import psycopg
 from dotenv import load_dotenv
 
 from app.kroger import KrogerClient
-from app.pricing import finish_run, record_price, start_run
+from app.pricing import finish_run, quote_from_kroger, record_price, start_run
 from app.alerting import create_alert_events, send_pending_alerts
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -35,7 +35,10 @@ def main():
             """
             SELECT l.id, l.external_product_id, s.external_location_id
             FROM listings l
-            LEFT JOIN stores s ON l.store_id = s.id;"""
+            JOIN stores s    ON l.store_id = s.id
+            JOIN retailers r ON l.retailer_id = r.id
+            WHERE r.name = 'Smith''s';
+            """
         ).fetchall()
 
         checked = failures = 0
@@ -45,7 +48,7 @@ def main():
                 product = client.get_product(external_product_id, location_id)
 
                 # 3 + 4: insert into price_observations and set last_checked_at
-                if record_price(conn, run_id, listing_id, product):
+                if record_price(conn, run_id, listing_id, quote_from_kroger(product)):
                     conn.commit()
                     checked += 1
                 else:

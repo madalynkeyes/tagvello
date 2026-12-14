@@ -1,10 +1,11 @@
--- Starting data: Smith's and the tracked stores.
+-- Starting data: retailers (Smith's, Walmart) and the stores Tagvello checks.
 -- Run after schema.sql:
 --   Get-Content backend\seed.sql | docker exec -i tagvello-db psql -U tagvello
 
 INSERT INTO retailers (name, website)
-VALUES ('Smith''s', 'https://www.smithsfoodanddrug.com')
+VALUES ('Smith''s', 'https://www.smithsfoodanddrug.com'), ('Walmart','https://www.walmart.com')
 ON CONFLICT (name) DO NOTHING;
+
 
 INSERT INTO stores (retailer_id, external_location_id, name, city, state)
 SELECT r.id, s.loc, s.name, s.city, 'UT'
@@ -17,4 +18,11 @@ CROSS JOIN (VALUES
     ('70600279', 'North Ogden Smith''s',      'North Ogden')
 ) AS s (loc, name, city)
 WHERE r.name = 'Smith''s'
+ON CONFLICT (retailer_id, external_location_id) DO NOTHING;
+
+
+INSERT INTO stores (retailer_id, external_location_id, name, is_online)
+SELECT r.id, 'online', 'Walmart.com', true
+FROM retailers r
+WHERE r.name = 'Walmart'
 ON CONFLICT (retailer_id, external_location_id) DO NOTHING;
