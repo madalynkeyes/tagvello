@@ -20,9 +20,11 @@ import psycopg
 from dotenv import load_dotenv
 
 from app.kroger import KrogerClient
-from app.pricing import finish_run, quote_from_kroger, quote_from_walmart, record_price, start_run
+from app.pricing import (
+    finish_run, kroger_page_url, quote_from_kroger, quote_from_walmart, record_price, save_listing_url, start_run,
+)
 from app.alerting import create_alert_events, send_pending_alerts
-from app.walmart import WalmartClient, WalmartError
+from app.walmart import WalmartClient, WalmartError, product_page
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -34,7 +36,7 @@ def ingest_smiths(conn: psycopg.Connection, client: KrogerClient, run_id: int) -
     # select (listing id, external_product_id, store's external_location_id)
     listings = conn.execute(
         """
-        SELECT l.id, l.external_product_id, s.external_location_id
+        SELECT l.id, l.external_product_id, s.external_location_id, r.website
         FROM listings l
         JOIN stores s    ON l.store_id = s.id
         JOIN retailers r ON l.retailer_id = r.id
@@ -44,10 +46,11 @@ def ingest_smiths(conn: psycopg.Connection, client: KrogerClient, run_id: int) -
     ).fetchall()
 
     checked = failures = 0
-    for listing_id, external_product_id, location_id in listings:
+    for listing_id, external_product_id, location_id, website in listings:
         try:
             # this makes one api call per listing
             product = client.get_product(external_product_id, location_id)
+            save_listing_url(conn, listing_id, kroger_page_url(website, product))   # fills in or fixes the link
 
             # insert into price_observations and set last_checked_at
             if record_price(conn, run_id, listing_id, quote_from_kroger(product)):
@@ -88,6 +91,7 @@ def ingest_walmart(conn: psycopg.Connection, client: WalmartClient, run_id: int)
 
         for listing_id, item_id in batch:
             try:
+                save_listing_url(conn, listing_id, product_page(item_id))   # fixes old affiliate links
                 # None = Walmart didn't return it, or it's out of stock
                 if record_price(conn, run_id, listing_id, quote_from_walmart(by_id.get(item_id))):
                     conn.commit()

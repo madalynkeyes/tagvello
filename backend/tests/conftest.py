@@ -81,7 +81,8 @@ class FakeKroger:
             image_url=None,
             regular_price=self.prices[location_id],
             promo_price=None,
-            location_id=location_id)
+            location_id=location_id,
+            page_path=f"/p/test-cheddar/{product_id}")
 
 
 @pytest.fixture

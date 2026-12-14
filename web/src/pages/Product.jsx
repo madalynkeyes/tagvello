@@ -299,7 +299,8 @@ export default function Product() {
               <>
                 {" · "}
                 <a className="store-link" href={store.url} target="_blank" rel="noopener noreferrer">
-                  View on {storeName(store)}<span aria-hidden="true"> ↗</span>
+                  {store.is_online ? `View on ${storeName(store)}` : `View at ${store.retailer || "Smith's"}`}
+                  <span aria-hidden="true"> ↗</span>
                 </a>
               </>
             )}

@@ -16,9 +16,12 @@ def track_product(conn: psycopg.Connection, product: KrogerProduct) -> int:
     if not product.upc:
         raise ValueError(f"Can't track a product with no UPC: {product.description}")
 
-    retailer_id = conn.execute(
-        "SELECT id FROM retailers WHERE name = %s", ("Smith's",)
-    ).fetchone()["id"]
+    retailer = conn.execute(
+        "SELECT id, website FROM retailers WHERE name = %s", ("Smith's",)
+    ).fetchone()
+    retailer_id = retailer["id"]
+    # One product page for every Smith's store (the site picks the store, not the URL).
+    url = (retailer["website"] or "").rstrip("/") + product.page_path if product.page_path and retailer["website"] else None
 
     store_ids = [
         row["id"]
@@ -42,11 +45,12 @@ def track_product(conn: psycopg.Connection, product: KrogerProduct) -> int:
     for store_id in store_ids:
         conn.execute(
             """
-            INSERT INTO listings (product_id, retailer_id, store_id, external_product_id)
-            VALUES (%s, %s, %s, %s)
-            ON CONFLICT (retailer_id, store_id, external_product_id) DO NOTHING
+            INSERT INTO listings (product_id, retailer_id, store_id, external_product_id, url)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (retailer_id, store_id, external_product_id)
+            DO UPDATE SET url = COALESCE(EXCLUDED.url, listings.url)
             """,
-            (product_id, retailer_id, store_id, product.product_id),
+            (product_id, retailer_id, store_id, product.product_id, url),
         )
 
     return product_id

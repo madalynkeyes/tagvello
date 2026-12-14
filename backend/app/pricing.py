@@ -54,6 +54,22 @@ def quote_from_walmart(item: WalmartItem | None) -> PriceQuote | None:
     return PriceQuote(item.sale_price, None, "walmart_api")
 
 
+def save_listing_url(conn: psycopg.Connection, listing_id: int, url: str | None) -> None:
+    """Store (or correct) the link to the listing's product page. Only writes when it changed."""
+    if url:
+        conn.execute(
+            "UPDATE listings SET url = %s WHERE id = %s AND url IS DISTINCT FROM %s",
+            (url, listing_id, url),
+        )
+
+
+def kroger_page_url(website: str | None, product: KrogerProduct | None) -> str | None:
+    """retailers.website + Kroger's product path, e.g. https://www.smithsfoodanddrug.com/p/..."""
+    if not website or product is None or not product.page_path:
+        return None
+    return website.rstrip("/") + product.page_path
+
+
 def start_run(conn: psycopg.Connection) -> int:
     """Insert an ingestion_runs row and return its id."""
     with conn.cursor(row_factory=tuple_row) as cur:

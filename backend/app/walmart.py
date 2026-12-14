@@ -70,6 +70,11 @@ def _money(value: Any) -> Decimal | None:
     return amount if amount > 0 else None
 
 
+def product_page(item_id: Any) -> str:
+    """The plain walmart.com product page for an item id."""
+    return f"https://www.walmart.com/ip/{item_id}"
+
+
 def parse_item(data: dict) -> WalmartItem:
     stock = data.get("stock")
     return WalmartItem(
@@ -83,7 +88,9 @@ def parse_item(data: dict) -> WalmartItem:
         sale_price=_money(data.get("salePrice")),
         msrp=_money(data.get("msrp")),
         in_stock=None if stock is None else stock.lower() == "available",
-        url=data.get("productUrl") or data.get("productTrackingUrl"),
+        # Not productUrl/productTrackingUrl: those are affiliate tracking links that need an
+        # Impact publisher ID filled in, and without one they lead nowhere.
+        url=product_page(data["itemId"]),
         offer_type=data.get("offerType"),
     )
 

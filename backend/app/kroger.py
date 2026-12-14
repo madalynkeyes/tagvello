@@ -43,6 +43,7 @@ class KrogerProduct:
     regular_price: Decimal | None   # None = no price at this store (often out of stock)
     promo_price: Decimal | None     # None = no sale (Kroger sends 0 for "no promo")
     location_id: str | None
+    page_path: str | None = None    # product page on the store's website, e.g. "/p/kroger-2-reduced-fat-milk/0001111041700"
 
     @property
     def effective_price(self) -> Decimal | None:
@@ -98,7 +99,17 @@ def parse_product(data: dict, location_id: str | None = None) -> KrogerProduct:
         regular_price=_money(price.get("regular")),
         promo_price=_money(price.get("promo")),
         location_id=location_id,
+        page_path=_page_path(data.get("productPageURI")),
     )
+
+
+def _page_path(uri: str | None) -> str | None:
+    """Kroger sends a relative path with an API tracking query ("?cid=dis.api..."). Keep the path;
+    it works on every Kroger banner's site, so Smith's is retailers.website + this path."""
+    if not uri:
+        return None
+    path = uri.split("?", 1)[0]
+    return path if path.startswith("/") else None
 
 
 def parse_location(data: dict) -> KrogerLocation:

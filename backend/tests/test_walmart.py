@@ -124,3 +124,9 @@ class FakeJsonResponse(FakeResponse):
     def json(self):
         import json
         return json.loads(self.text)
+
+
+def test_url_is_the_plain_product_page():
+    # productUrl is an affiliate tracking link with an unfilled publisher placeholder.
+    item = parse_item({"itemId": 10534350, "productUrl": "https://goto.walmart.com/c/|PUBID|/568844/9383?u=x"})
+    assert item.url == "https://www.walmart.com/ip/10534350"

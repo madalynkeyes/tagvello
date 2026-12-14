@@ -41,8 +41,8 @@ def test_store_prices_carry_labels_and_walmart_url(client, fake_kroger, fake_wal
         "Walmart.com", "Walmart", True, None)
     assert walmart["url"] == "https://www.walmart.com/ip/555"
     provo = next(s for s in stores if s["city"] == "Provo")
-    assert (provo["store_name"], provo["retailer"], provo["is_online"], provo["url"]) == (
-        "Provo Smith's", "Smith's", False, None)
+    assert (provo["store_name"], provo["retailer"], provo["is_online"]) == ("Provo Smith's", "Smith's", False)
+    assert provo["url"] == "https://www.smithsfoodanddrug.com/p/test-cheddar/0001"
 
 
 def test_history_carries_labels(client, fake_kroger, fake_walmart, store_ids):

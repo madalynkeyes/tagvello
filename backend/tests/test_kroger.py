@@ -95,3 +95,13 @@ def test_unknown_product_returns_none():
     s = FakeSession([FakeResponse(404)])
     c = KrogerClient("id", "secret", session=s)
     assert c.get_product("nope", "1") is None
+
+
+def test_product_page_path_drops_tracking_query():
+    data = {**SAMPLE, "productPageURI": "/p/kroger-2-reduced-fat-milk/0001111041700?cid=dis.api.tpi_products-api"}
+    assert parse_product(data).page_path == "/p/kroger-2-reduced-fat-milk/0001111041700"
+
+
+def test_product_page_path_missing():
+    data = {k: v for k, v in SAMPLE.items() if k != "productPageURI"}
+    assert parse_product(data).page_path is None
