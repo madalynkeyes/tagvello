@@ -115,10 +115,12 @@ def make_walmart_item(item_id="555", upc="011110501585", price="3.97", url=None,
 class FakeWalmart:
     # items: UPC-A -> WalmartItem (anything missing = Walmart doesn't sell it)
     # calls: every UPC passed to get_by_upc, as given
+    # batches: every list of item ids passed to get_items (the daily check)
     # fail:  True = pretend Walmart is down
     def __init__(self):
         self.items = {}
         self.calls = []
+        self.batches = []
         self.fail = False
 
     def add(self, item):
@@ -129,6 +131,12 @@ class FakeWalmart:
         if self.fail:
             raise WalmartError("fake Walmart outage")
         return self.items.get(to_upca(upc))
+
+    def get_items(self, item_ids):
+        self.batches.append(list(item_ids))
+        if self.fail:
+            raise WalmartError("fake Walmart outage")
+        return [item for item in self.items.values() if item.item_id in item_ids]
 
 
 @pytest.fixture

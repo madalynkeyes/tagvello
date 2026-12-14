@@ -45,8 +45,11 @@ def quote_from_walmart(item: WalmartItem | None) -> PriceQuote | None:
     """Walmart's salePrice is simply today's walmart.com price, not a sale, so it is
     the regular price and promo_price stays NULL. msrp is ignored on purpose: it's a
     list price, and using it would make everything look like a deal.
-    Out-of-stock items are skipped, like Kroger's "no price"."""
-    if item is None or item.sale_price is None or item.in_stock is False:
+
+    Stock is ignored too. Walmart marks most groceries "Not available" because it won't
+    ship them, even though it sells them in stores (offerType STORE_ONLY) at that price.
+    Skipping those would throw away most Walmart grocery prices."""
+    if item is None or item.sale_price is None:
         return None
     return PriceQuote(item.sale_price, None, "walmart_api")
 

@@ -28,6 +28,16 @@ Parameters:
   KrogerClientSecret:
     Type: String
     NoEcho: true
+  WalmartConsumerId:
+    Type: String
+    Description: Walmart I/O Affiliate API consumer ID (Production)
+  WalmartKeyVersion:
+    Type: String
+    Default: "1"
+  WalmartPrivateKeyB64:
+    Type: String
+    NoEcho: true
+    Description: Base64 of the Walmart private key .pem (deploy.ps1 makes it from WALMART_PRIVATE_KEY_PATH)
   GoogleClientId:
     Type: String
   GoogleClientSecret:
@@ -55,6 +65,9 @@ Globals:
         DATABASE_URL: !Sub "postgresql://tagvello:${DbPassword}@${Database.Endpoint.Address}:5432/tagvello?sslmode=require"
         KROGER_CLIENT_ID: !Ref KrogerClientId
         KROGER_CLIENT_SECRET: !Ref KrogerClientSecret
+        WALMART_CONSUMER_ID: !Ref WalmartConsumerId
+        WALMART_KEY_VERSION: !Ref WalmartKeyVersion
+        WALMART_PRIVATE_KEY_B64: !Ref WalmartPrivateKeyB64   # Lambda's env vars share a 4 KB limit; a 2048-bit key fits
         ALERT_EMAIL: !Ref AlertEmail
         WEB_ORIGIN: !Sub "https://${WebDistribution.DomainName}"
 

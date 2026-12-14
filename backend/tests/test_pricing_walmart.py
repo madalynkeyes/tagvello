@@ -51,14 +51,14 @@ def test_walmart_msrp_is_ignored():
     assert quote.promo_price is None
 
 
-def test_walmart_out_of_stock_has_no_quote():
-    assert quote_from_walmart(make_walmart_item(in_stock=False)) is None
+def test_walmart_not_shippable_still_has_quote():
+    # Groceries come back "Not available" (Walmart won't ship them) but the price is real.
+    item = replace(make_walmart_item(price="3.17"), in_stock=False, offer_type="STORE_ONLY")
+    assert quote_from_walmart(item).regular_price == Decimal("3.17")
 
 
-def test_walmart_unknown_stock_still_has_quote():
-    # in_stock=None means Walmart didn't say; only a definite "not available" is skipped.
-    item = replace(make_walmart_item(), in_stock=None)
-    assert quote_from_walmart(item) is not None
+def test_walmart_no_sale_price_has_no_quote():
+    assert quote_from_walmart(replace(make_walmart_item(), sale_price=None)) is None
 
 
 def test_no_walmart_item_has_no_quote():
@@ -112,18 +112,15 @@ def test_smiths_prices_marked_kroger(client, conn, fake_walmart, smiths_at_499, 
     assert {r["source"]: r["n"] for r in rows} == {"kroger_api": len(store_ids), "walmart_api": 1}
 
 
-def test_out_of_stock_walmart_gets_no_price(client, conn, fake_walmart, smiths_at_499, walmart_store_id):
-    fake_walmart.add(make_walmart_item(item_id="555", upc=UPCA, in_stock=False))
+def test_store_only_walmart_item_gets_a_price(client, conn, fake_walmart, smiths_at_499, walmart_store_id):
+    fake_walmart.add(make_walmart_item(item_id="555", upc=UPCA, price="3.17", in_stock=False))
 
     response = client.post("/watchlist", json={"kroger_product_id": KROGER_ID})
 
     assert response.status_code == 201
-    assert walmart_observations(conn, walmart_store_id) == []
-    # the listing exists, so the nightly ingest can price it once it's back in stock
-    listing = conn.execute(
-        "SELECT last_checked_at FROM listings WHERE store_id = %s", (walmart_store_id,)
-    ).fetchone()
-    assert listing["last_checked_at"] is None
+    assert walmart_observations(conn, walmart_store_id) == [
+        {"regular_price": Decimal("3.17"), "promo_price": None, "source": "walmart_api"}
+    ]
 
 
 def test_readd_makes_no_walmart_price_twice(client, conn, fake_walmart, smiths_at_499, walmart_store_id):

@@ -93,3 +93,34 @@ def test_other_errors_still_raise():
         assert False, "expected WalmartError"
     except WalmartError:
         pass
+
+
+def test_get_by_upc_rejects_a_different_upc():
+    # Walmart answered a lookup with "Fresh Banana, Each", whose UPC didn't match.
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    body = '{"items": [{"itemId": 44390948, "name": "Fresh Banana, Each", "upc": "717524111128", "salePrice": 0.2}]}'
+    client = WalmartClient("c", key, session=FakeSession(FakeJsonResponse(body)))
+    assert client.get_by_upc("0000000004011") is None
+
+
+def test_get_by_upc_picks_the_exact_match():
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    body = (
+        '{"items": ['
+        '{"itemId": 1, "name": "Similar", "upc": "717524111128", "salePrice": 0.2},'
+        '{"itemId": 2, "name": "Kroger match", "upc": "11110501585", "salePrice": 3.0, "offerType": "STORE_ONLY"}'
+        ']}'
+    )
+    client = WalmartClient("c", key, session=FakeSession(FakeJsonResponse(body)))
+    item = client.get_by_upc("0001111050158")
+    assert item.item_id == "2"                       # Walmart dropped the leading zero; still a match
+    assert item.offer_type == "STORE_ONLY"
+
+
+class FakeJsonResponse(FakeResponse):
+    def __init__(self, text):
+        super().__init__(200, text)
+
+    def json(self):
+        import json
+        return json.loads(self.text)

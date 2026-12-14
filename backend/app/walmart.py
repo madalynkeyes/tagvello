@@ -53,8 +53,10 @@ class WalmartItem:
     image_url: str | None
     sale_price: Decimal | None      # what you'd pay on walmart.com right now
     msrp: Decimal | None            # list price; often missing, not a "regular price" history
-    in_stock: bool | None           # None = Walmart didn't say
+    in_stock: bool | None           # None = Walmart didn't say. False is common for groceries
+                                    # that Walmart won't ship but sells in stores.
     url: str | None
+    offer_type: str | None = None   # e.g. ONLINE_AND_STORE, STORE_ONLY
 
 
 # --- helpers -----------------------------------------------------------------
@@ -82,6 +84,7 @@ def parse_item(data: dict) -> WalmartItem:
         msrp=_money(data.get("msrp")),
         in_stock=None if stock is None else stock.lower() == "available",
         url=data.get("productUrl") or data.get("productTrackingUrl"),
+        offer_type=data.get("offerType"),
     )
 
 
@@ -196,8 +199,15 @@ class WalmartClient:
             if "(400)" in str(e):
                 return None
             raise
-        items = body.get("items", [])
-        return parse_item(items[0]) if items else None
+        # Walmart sometimes answers with a similar item that has a different UPC
+        # (asking for one product's code returned "Fresh Banana, Each"). Only an exact
+        # UPC match counts, or a store-brand Smith's product could get a Walmart price
+        # for something else entirely.
+        for data in body.get("items", []):
+            item = parse_item(data)
+            if to_upca(item.upc) == upca:
+                return item
+        return None
 
     def search(self, query: str, limit: int = 10) -> list[WalmartItem]:
         body = self._get("/search", {"query": query, "numItems": limit})
