@@ -57,6 +57,8 @@ class WalmartItem:
                                     # that Walmart won't ship but sells in stores.
     url: str | None
     offer_type: str | None = None   # e.g. ONLINE_AND_STORE, STORE_ONLY
+    sold_by_walmart: bool = True    # False = an outside "marketplace" seller has the listing,
+                                    # often at a much higher shipped price (cereal $6.99 + $5.99 shipping)
 
 
 # --- helpers -----------------------------------------------------------------
@@ -92,6 +94,7 @@ def parse_item(data: dict) -> WalmartItem:
         # Impact publisher ID filled in, and without one they lead nowhere.
         url=product_page(data["itemId"]),
         offer_type=data.get("offerType"),
+        sold_by_walmart=data.get("marketplace") is False or data.get("sellerInfo") == "Walmart.com",
     )
 
 

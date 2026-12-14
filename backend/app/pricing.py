@@ -48,8 +48,11 @@ def quote_from_walmart(item: WalmartItem | None) -> PriceQuote | None:
 
     Stock is ignored too. Walmart marks most groceries "Not available" because it won't
     ship them, even though it sells them in stores (offerType STORE_ONLY) at that price.
-    Skipping those would throw away most Walmart grocery prices."""
-    if item is None or item.sale_price is None:
+    Skipping those would throw away most Walmart grocery prices.
+
+    Outside sellers are skipped: when a marketplace seller has the listing, salePrice is
+    their (usually much higher, shipped) price, not Walmart's. No price beats a wrong one."""
+    if item is None or item.sale_price is None or not item.sold_by_walmart:
         return None
     return PriceQuote(item.sale_price, None, "walmart_api")
 

@@ -57,6 +57,12 @@ def test_walmart_not_shippable_still_has_quote():
     assert quote_from_walmart(item).regular_price == Decimal("3.17")
 
 
+def test_outside_seller_has_no_quote():
+    # Walmart's API returned a marketplace seller's $6.99 + shipping for a cereal Walmart sells for less.
+    item = replace(make_walmart_item(price="6.99"), sold_by_walmart=False)
+    assert quote_from_walmart(item) is None
+
+
 def test_walmart_no_sale_price_has_no_quote():
     assert quote_from_walmart(replace(make_walmart_item(), sale_price=None)) is None
 
@@ -121,6 +127,16 @@ def test_store_only_walmart_item_gets_a_price(client, conn, fake_walmart, smiths
     assert walmart_observations(conn, walmart_store_id) == [
         {"regular_price": Decimal("3.17"), "promo_price": None, "source": "walmart_api"}
     ]
+
+
+def test_outside_seller_listing_gets_no_price(client, conn, fake_walmart, smiths_at_499, walmart_store_id):
+    fake_walmart.add(replace(make_walmart_item(item_id="555", upc=UPCA, price="17.99"), sold_by_walmart=False))
+
+    response = client.post("/watchlist", json={"kroger_product_id": KROGER_ID})
+
+    assert response.status_code == 201
+    assert walmart_observations(conn, walmart_store_id) == []     # listing kept; priced once Walmart sells it
+    assert response.json()["best_price"] == "4.99"
 
 
 def test_readd_makes_no_walmart_price_twice(client, conn, fake_walmart, smiths_at_499, walmart_store_id):

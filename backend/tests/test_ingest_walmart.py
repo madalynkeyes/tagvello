@@ -1,6 +1,7 @@
 """The daily Walmart.com price check (worker/ingest.py: ingest_walmart)."""
 
 import os
+from dataclasses import replace
 from decimal import Decimal
 
 import psycopg
@@ -93,3 +94,13 @@ def test_smiths_listings_not_sent_to_walmart(conn, worker_conn, fake_walmart, cl
 
     assert ingest_walmart(worker_conn, fake_walmart, run_id) == (0, 0)
     assert fake_walmart.batches == []
+
+
+def test_outside_seller_gets_no_price(conn, worker_conn, fake_walmart, walmart_store_id):
+    add_walmart_products(conn, walmart_store_id, 2)
+    fake_walmart.add(make_walmart_item(item_id="1", upc="000000000001", price="3.17"))
+    fake_walmart.add(replace(make_walmart_item(item_id="2", upc="000000000002", price="17.99"), sold_by_walmart=False))
+    run_id = start_run(worker_conn)
+
+    assert ingest_walmart(worker_conn, fake_walmart, run_id) == (1, 1)
+    assert [r["item_id"] for r in saved_prices(conn)] == ["1"]

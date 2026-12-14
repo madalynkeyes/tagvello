@@ -98,7 +98,9 @@ def ingest_walmart(conn: psycopg.Connection, client: WalmartClient, run_id: int)
                     checked += 1
                 else:
                     failures += 1
-                    print(f"Listing {listing_id}: no Walmart.com price for item {item_id}")
+                    item = by_id.get(item_id)
+                    why = "sold by an outside seller" if item and not item.sold_by_walmart else "no price returned"
+                    print(f"Listing {listing_id}: no Walmart.com price for item {item_id} ({why})")
             except Exception as e:
                 conn.rollback()
                 failures += 1

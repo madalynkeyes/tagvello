@@ -130,3 +130,17 @@ def test_url_is_the_plain_product_page():
     # productUrl is an affiliate tracking link with an unfilled publisher placeholder.
     item = parse_item({"itemId": 10534350, "productUrl": "https://goto.walmart.com/c/|PUBID|/568844/9383?u=x"})
     assert item.url == "https://www.walmart.com/ip/10534350"
+
+
+def test_marketplace_seller_is_not_sold_by_walmart():
+    item = parse_item({"itemId": 218223637, "salePrice": 6.99, "marketplace": True, "sellerInfo": "JUST IN DEALS SHOP"})
+    assert item.sold_by_walmart is False
+
+
+def test_walmart_seller_is_sold_by_walmart():
+    item = parse_item({"itemId": 10534350, "salePrice": 3.17, "marketplace": False, "sellerInfo": "Walmart.com"})
+    assert item.sold_by_walmart is True
+
+
+def test_unknown_seller_is_not_assumed_walmart():
+    assert parse_item({"itemId": 1, "salePrice": 1.0}).sold_by_walmart is False

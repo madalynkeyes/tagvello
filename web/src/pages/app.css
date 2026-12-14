@@ -1296,6 +1296,10 @@
   opacity: 0.7;
 }
 
+.online-note {
+  margin-top: 4px;
+}
+
 .store-link {
   color: var(--ink);
   font-weight: 500;

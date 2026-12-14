@@ -305,6 +305,11 @@ export default function Product() {
               </>
             )}
           </p>
+          {store?.is_online && (
+            <p className="muted small online-note">
+              Walmart's own online price. Prices at your local Walmart can be different.
+            </p>
+          )}
 
           {deal && <DealVerdict deal={deal} />}
 
