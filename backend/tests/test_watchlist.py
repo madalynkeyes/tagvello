@@ -126,6 +126,8 @@ def test_readd_tracked_item_no_extra_calls(client,fake_kroger,store_ids):
     fake_kroger.prices[store_ids[1]] = Decimal("3.00")
     fake_kroger.prices[store_ids[2]] = Decimal("4.00")
     fake_kroger.prices[store_ids[3]] = Decimal("5.99")
+    for extra_store in store_ids[4:]:                       # any stores added later
+        fake_kroger.prices[extra_store] = Decimal("6.99")
     response = client.post("/watchlist", json={"kroger_product_id": "0001"})
     assert response.status_code == 201
 
@@ -146,6 +148,8 @@ def test_krogererror_at_one_store_still_adds_item(client,fake_kroger,store_ids,c
     fake_kroger.prices[store_ids[1]] = Decimal("3.00")
     fake_kroger.prices[store_ids[2]] = Decimal("4.00")
     fake_kroger.prices[store_ids[3]] = Decimal("5.99")
+    for extra_store in store_ids[4:]:                       # any stores added later
+        fake_kroger.prices[extra_store] = Decimal("6.99")
 
     # put one store in fail_at
     fake_kroger.fail_at.add(store_ids[1])
@@ -163,7 +167,7 @@ def test_krogererror_at_one_store_still_adds_item(client,fake_kroger,store_ids,c
     assert len(runs)==1
     run = runs[0]
     assert run["failures"] == 1
-    assert run["listings_checked"] == 3
+    assert run["listings_checked"] == len(store_ids) - 1    # every store but the failed one
     assert run["status"] == "succeeded"
 
     # check that the best price is $4 since store 1 run failed
@@ -176,6 +180,8 @@ def test_krogererror_at_first_store_still_adds_item(client,fake_kroger,store_ids
     fake_kroger.prices[store_ids[1]] = Decimal("3.00")
     fake_kroger.prices[store_ids[2]] = Decimal("4.00")
     fake_kroger.prices[store_ids[3]] = Decimal("5.99")
+    for extra_store in store_ids[4:]:                       # any stores added later
+        fake_kroger.prices[extra_store] = Decimal("6.99")
 
     # put one store in fail_at
     fake_kroger.fail_at.add(store_ids[0])
@@ -193,7 +199,7 @@ def test_krogererror_at_first_store_still_adds_item(client,fake_kroger,store_ids
     assert len(runs)==1
     run = runs[0]
     assert run["failures"] == 1
-    assert run["listings_checked"] == 3
+    assert run["listings_checked"] == len(store_ids) - 1    # every store but the failed one
     assert run["status"] == "succeeded"
 
     # check that the best price is $3 since store 0 run failed
