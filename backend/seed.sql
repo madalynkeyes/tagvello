@@ -1,4 +1,4 @@
--- Starting data: Smith's and the four tracked stores.
+-- Starting data: Smith's and the tracked stores.
 -- Run after schema.sql:
 --   Get-Content backend\seed.sql | docker exec -i tagvello-db psql -U tagvello
 
@@ -13,7 +13,8 @@ CROSS JOIN (VALUES
     ('70600136', 'Provo Smith''s',            'Provo'),
     ('70600144', 'Orem Smith''s',             'Orem'),
     ('70600094', 'Salt Lake Smith''s',        'Salt Lake City'),
-    ('70600207', 'Saratoga Springs Smith''s', 'Saratoga Springs')
+    ('70600207', 'Saratoga Springs Smith''s', 'Saratoga Springs'),
+    ('70600279', 'North Ogden Smith''s',      'North Ogden')
 ) AS s (loc, name, city)
 WHERE r.name = 'Smith''s'
 ON CONFLICT (retailer_id, external_location_id) DO NOTHING;

@@ -129,8 +129,8 @@ def test_readd_tracked_item_no_extra_calls(client,fake_kroger,store_ids):
     response = client.post("/watchlist", json={"kroger_product_id": "0001"})
     assert response.status_code == 201
 
-    # assert that made 4 API calls
-    assert len(fake_kroger.calls) == 4
+    # assert that made one API call per store
+    assert len(fake_kroger.calls) == len(store_ids)
 
     # clear the calls 
     fake_kroger.calls.clear()
