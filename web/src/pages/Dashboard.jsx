@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
 import Photo from "../components/Photo";
 import SearchResults from "../components/SearchResults";
+import StarterItems from "../components/StarterItems";
 import NotifyToggle from "../components/NotifyToggle";
 import { api } from "../lib/api";
 import { PENDING_KEY } from "../lib/pending";
@@ -160,7 +161,7 @@ export default function Dashboard() {
     <div className="dash">
       <div className="dash-title">
         <h1>Your groceries</h1>
-        <p className="muted">{checkedLabel(lastChecked)} at every store you follow.</p>
+        {items.length > 0 && <p className="muted">{checkedLabel(lastChecked)} at every store you follow.</p>}
       </div>
 
       {q && (
@@ -185,10 +186,7 @@ export default function Dashboard() {
       )}
 
       {items.length === 0 && data.status !== "error" ? (
-        <section className="panel empty-hero">
-          <h2>Start with one thing you buy every week.</h2>
-          <p className="muted">Search Smith's and Walmart in the bar at the top. Tagvello checks every store's price each morning from then on.</p>
-        </section>
+        <StarterItems onDone={data.reload} />
       ) : (
         <>
           <div className="dash-top">

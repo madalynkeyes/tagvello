@@ -36,7 +36,7 @@ export class ApiError extends Error {
   }
 }
 
-async function send(path, { method = "GET", body, auth = true, raw = false } = {}) {
+async function send(path, { method = "GET", body, auth = true, raw = false, repeatable = method === "GET" } = {}) {
   if (!API) throw new ApiError("The API address isn't set. Add VITE_API_URL to web/.env.local.", 0);
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
@@ -45,7 +45,8 @@ async function send(path, { method = "GET", body, auth = true, raw = false } = {
 
   let res;
   // AWS returns 503/429 when too many Lambdas run at once (new accounts allow ~10).
-  // Reads are safe to repeat, so GETs retry a few times with a growing, jittered wait.
+  // Reads are safe to repeat (and so is tracking: adding twice changes nothing), so those
+  // retry a few times with a growing, jittered wait.
   for (let attempt = 0; ; attempt++) {
     try {
       res = await fetch(`${API}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
@@ -53,7 +54,7 @@ async function send(path, { method = "GET", body, auth = true, raw = false } = {
       throw new ApiError("Tagvello's server didn't respond. Check your connection and try again.", 0);
     }
     const busy = res.status === 503 || res.status === 429;
-    if (!busy || method !== "GET" || attempt >= 3) break;
+    if (!busy || !repeatable || attempt >= 3) break;
     await wait(300 * 2 ** attempt + Math.random() * 250);
   }
   if (res.status === 401) {
@@ -152,7 +153,7 @@ export const api = {
       : request("/watchlist/stores").catch((e) => (notDeployed(e) ? perProduct(api.stores, false) : Promise.reject(e))),
   watchlist: (demo) => (demo ? wait(250).then(sampleWatchlist) : request("/watchlist")),
   track: (krogerId, demo) =>
-    demo ? wait(400).then(() => null) : request("/watchlist", { method: "POST", body: { kroger_product_id: krogerId } }),
+    demo ? wait(400).then(() => null) : request("/watchlist", { method: "POST", body: { kroger_product_id: krogerId }, repeatable: true }),
   untrack: (id, demo) => (demo ? wait(300).then(() => null) : request(`/watchlist/${id}`, { method: "DELETE" })),
   alerts: (demo) => (demo ? wait(250).then(sampleAlerts) : request("/alerts")),
   setAlert: (id, target, demo) =>
