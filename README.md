@@ -59,7 +59,7 @@ Tagvello is a web app that tracks the prices of products you want across differe
 
 | Most price trackers | Tagvello |
 |---|---|
-| Follow one online retailer (Keepa and camelcamelcamel track Amazon) | Tracks **individual physical stores**, so Provo Smith's and Orem Smith's are compared side by side |
+| Follow one online retailer (Keepa and camelcamelcamel track Amazon) | Tracks **individual physical stores and online stores together**, so Provo Smith's, North Ogden Smith's, and Walmart.com are compared side by side |
 | Focus on electronics and online goods | Starts with **groceries and household items** that people buy every week |
 | Show the price the retailer advertises | Stores the **regular price and the promo price separately**, so a "sale" is checked against real history |
 | Alert on one product at one retailer | **One alert watches every store** that carries the product |
@@ -69,11 +69,11 @@ Tagvello is a web app that tracks the prices of products you want across differe
 
 | Feature | What it does |
 |---|---|
-| 🔎 **Product search** | Search Smith's (Kroger) products by keyword and see the current price at nearby stores. |
+| 🔎 **Product search** | Search Smith's (Kroger) products by keyword and see the current price at nearby stores. Tracked products are matched to Walmart.com by UPC. |
 | ⭐ **Watchlist** | Save the products you care about. Requires Google sign-in. |
 | ⏰ **Automatic price checks** | A background job records the price of every watched product on a schedule, even when nobody has the site open. |
 | 📈 **Price history** | A chart plus lowest, highest, and average prices, calculated with SQL from real recorded prices. |
-| 🏪 **Store comparison** | The same product's price at each nearby store, cheapest first. |
+| 🏪 **Store comparison** | The same product's price at each Smith's store and on Walmart.com, cheapest first, with a link to each store's product page. |
 | 🔔 **Price alerts** | Set a target price and get an email when any store drops below it. |
 
 ### Goals for the app
@@ -108,7 +108,7 @@ Alert emails link back to the product's page on the website, which connects the 
 | API | Python + FastAPI on AWS Lambda, behind API Gateway | Handles every request from the website |
 | Database | PostgreSQL on Amazon RDS | Stores products, prices, watchlists, and alerts |
 | Background job | EventBridge Scheduler + a worker Lambda | Collects prices and checks alerts on a timer |
-| Price data | Kroger Public API (Smith's stores in Utah) | Real store-by-store prices |
+| Price data | Kroger Public API (5 Smith's stores in Utah) and Walmart I/O Affiliate API (Walmart.com) | Real store-by-store prices, plus Walmart's own online price |
 | Email | Amazon SES | Sends price-drop alerts |
 | Infrastructure | AWS SAM | Defines all the AWS resources in one file |
 
@@ -137,7 +137,7 @@ erDiagram
         bigint id PK
         text name
         text brand
-        text gtin UK "UPC barcode"
+        text gtin UK "UPC-A, 12 digits (matches retailers)"
         text size
         text category
         text image_url
@@ -151,8 +151,9 @@ erDiagram
     STORES {
         int id PK
         int retailer_id FK, UK "unique with external_location_id"
-        text external_location_id UK "Kroger locationId"
+        text external_location_id UK "Kroger locationId, or 'online'"
         text name
+        boolean is_online "true = website (Walmart.com)"
         text address_line1
         text city
         text state
@@ -163,8 +164,8 @@ erDiagram
         bigint product_id FK "indexed"
         int retailer_id FK, UK "unique with store + external id"
         int store_id FK, UK "null if online only"
-        text external_product_id UK "Kroger productId"
-        text url
+        text external_product_id UK "Kroger productId or Walmart itemId"
+        text url "store's product page"
         timestamptz last_checked_at "null = never checked"
         timestamptz created_at
     }
@@ -174,6 +175,7 @@ erDiagram
         bigint ingestion_run_id FK, UK
         numeric regular_price "NUMERIC(10,2), > 0"
         numeric promo_price "sale price, null = no sale"
+        text source "kroger_api / walmart_api / user_report (CHECK)"
         timestamptz observed_at "indexed with listing_id"
     }
     INGESTION_RUNS {
@@ -237,9 +239,9 @@ erDiagram
 
 | Relationship | Type | Example |
 |---|---|---|
-| Retailer → Stores | One to many | Smith's operates **Provo Smith's** and **Orem Smith's** |
-| Product → Listings | One to many | *Tillamook Medium Cheddar* is sold at both stores, so it has **2 listings** |
-| Store → Listings | One to many (optional) | Orem Smith's has thousands of listings. An online-only listing has **no store** |
+| Retailer → Stores | One to many | Smith's operates **Provo Smith's** and **Orem Smith's**. Walmart has one online store, **Walmart.com** (`is_online = true`) |
+| Product → Listings | One to many | *Tillamook Medium Cheddar* is sold at 5 Smith's stores and on Walmart.com, so it has **6 listings**. A Kroger store brand has no Walmart listing |
+| Store → Listings | One to many | Orem Smith's has thousands of listings. Online listings belong to the **Walmart.com** store row, so every listing has a store |
 | Listing → Price observations | One to many | Cheddar at Orem Smith's: $9.99 Monday, $9.99 Tuesday, **$8.49 Wednesday** |
 | Ingestion run → Price observations | One to many | The 6:00 AM run saved 40 prices |
 | Users ↔ Products (through watchlist items) | Many to many | Bob watches cheddar and eggs, and many users can watch cheddar |
@@ -254,6 +256,21 @@ erDiagram
 2. The worker finds Bob's **alert rule** ("under $9.00"), which belongs to his **watchlist item** for cheddar.
 3. It creates one `notification_events` row that links Bob's alert rule to the exact $8.49 price row, then sends the email.
 4. If the job runs again, a unique rule on (alert rule, price row) stops a second email.
+
+### Schema changes after the class (Dec 14)
+
+Plain SQL migrations in [`backend/migrations/`](backend/migrations/), each safe to run twice. `schema.sql` and `seed.sql` already include them for new databases.
+
+| Migration | Change | Why |
+|---|---|---|
+| `002_north_ogden_store.sql` | Adds **North Ogden Smith's** and a listing there for every product already tracked | A new store only gets listings for products tracked after it exists, so existing products are backfilled with `INSERT ... SELECT DISTINCT` |
+| `003_walmart.sql` | Adds `stores.is_online`, the **Walmart** retailer, and a **Walmart.com** store row (`external_location_id = 'online'`) | Online prices fit the same listing model as store prices |
+| | Adds `price_observations.source` (`kroger_api`, `walmart_api`, `user_report`) | Every price says where it came from; `user_report` is ready for user-reported prices |
+| | Converts `products.gtin` to **12-digit UPC-A** with the check digit, in SQL (`generate_series` over the digits) | Kroger sends 13 digits without a check digit, Walmart sends UPC-A, so one format makes matching a plain `=` |
+
+**Design decision: an online store row instead of `store_id = NULL`.** `listings.store_id` could already be NULL for online listings, but ten queries join `stores` with an inner join, so NULL listings would silently disappear from comparisons, the shopping list, and alerts. A Walmart.com row in `stores`, marked with `is_online`, keeps every query working and lets the website label it "Online" instead of a city. The tradeoff is that `stores` now means "places you can buy," not only buildings.
+
+**Walmart prices are only recorded when Walmart itself sells the item.** Walmart's API returns whichever seller holds the listing, which is often an outside seller charging much more (a Coke 12-pack at $17.99 vs $8.42 from Walmart). Those offers get no price; the website links to the product page instead.
 
 ---
 
@@ -300,6 +317,8 @@ erDiagram
 | Source | Status | Notes |
 |---|---|---|
 | **Kroger Public API** (Smith's in Utah) | 🟢 Live | Free developer account using OAuth 2.0 client credentials. Prices are per store, with regular and promo prices. **Primary MVP source.** |
+| **Walmart I/O Affiliate API** (Walmart.com) | 🟢 Live | Free; requests are signed with an RSA key. One national online price per item, looked up by UPC (20 items per call). Only Walmart-sold offers are recorded. |
+| **Walmart OPD API** (local Walmart stores) | 🔵 Later | Prices for a specific Walmart store or ZIP code. Invite-only: needs an Impact affiliate account and approval. |
 | **Best Buy Products API** | 🟡 Pending | Requires approval. No longer issues keys to Gmail- or Yahoo-type addresses. |
 | **eBay / Amazon** | ⚪ Not in MVP | Access requirements don't fit the timeline. |
 
@@ -309,7 +328,8 @@ No unauthorized scraping. Every saved price records where it came from and when 
 <details>
 <summary><b>Engineering highlights</b></summary>
 
-- **One request per listing.** If 100 users watch the same product, the worker fetches its price once per run, not 100 times.
+- **One request per listing.** If 100 users watch the same product, the worker fetches its price once per run, not 100 times. Walmart.com listings are batched, 20 items per API call.
+- **Exact UPC matching across retailers.** A Walmart result only counts if its UPC-A equals the product's, so similar items (a single banana for a bunch) are rejected.
 - **No duplicate alerts.** A unique rule on (alert rule, triggering price) means a retried job can't send the same email twice.
 - **SQL price analytics.** Window functions calculate price changes, lows, and averages inside the database.
 - **Money stored as `NUMERIC`**, never floating point. All times are stored in UTC.
@@ -331,9 +351,9 @@ No unauthorized scraping. Every saved price records where it came from and when 
 ```text
 tagvello/
 ├── backend/
-│   ├── app/          # FastAPI routes, models, Kroger adapter, alert logic
+│   ├── app/          # FastAPI routes, Kroger and Walmart adapters, pricing, alert logic
 │   ├── worker/       # Scheduled price-collection job
-│   ├── migrations/   # Alembic
+│   ├── migrations/   # Plain SQL migrations (001-003)
 │   ├── tests/
 │   └── template.yaml # AWS SAM infrastructure
 ├── web/              # React + Vite website
@@ -348,7 +368,8 @@ tagvello/
 
 - Alerts for a minimum percentage drop
 - A mobile app (React Native + Expo) with push notifications, using the same API
-- Best Buy as a second retailer
+- ~~A second retailer~~ Walmart.com added Dec 14; Best Buy and local Walmart stores (OPD API) next
+- More Smith's stores: North Ogden added Dec 14
 - Deal scores such as "lowest price in 30 days"
 </details>
 
