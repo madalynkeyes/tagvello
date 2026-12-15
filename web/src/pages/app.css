@@ -956,12 +956,18 @@
 
 .search-prices div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  line-height: 22px;
+  white-space: nowrap;
   color: var(--stone);
 }
 
 .search-prices dd {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
   margin: 0;
   font-size: 14px;
   font-weight: 600;
@@ -978,8 +984,15 @@
   color: var(--green);
 }
 
+.search-prices a {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--ink);
+  text-underline-offset: 2px;
+}
+
 .search-noprice {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--stone);
 }
@@ -1765,6 +1778,37 @@
   }
   .find-media {
     min-height: 300px;
+  }
+  .search-panel {
+    padding: 16px 12px;
+  }
+  .search-filter button {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+  .search-card .target-prompt-actions {
+    flex-direction: column;
+  }
+  .search-card .target-prompt-actions .btn {
+    width: 100%;
+  }
+  /* two narrow cards per row: buttons fill the card, and the crossed-out
+     regular price waits for the details page */
+  .search-card > .btn {
+    width: calc(100% - 8px);
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .search-prices s {
+    display: none;
+  }
+  .search-prices dt {
+    font-size: 12.5px;
+  }
+  .search-prices dd,
+  .search-prices a,
+  .search-noprice {
+    font-size: 13px;
   }
   .pcard-row {
     flex-direction: column;
@@ -2603,5 +2647,22 @@
   .app-nav a {
     padding: 0 11px;
     font-size: 14.5px;
+  }
+}
+
+/* the narrowest phones: one result per row, so nothing has to squeeze */
+@media (max-width: 350px) {
+  .search-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-nav a {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 351px) and (max-width: 372px) {
+  .search-prices a [aria-hidden] {
+    display: none;
   }
 }

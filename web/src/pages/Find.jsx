@@ -121,7 +121,7 @@ function FindProduct({ kroger, walmart }) {
       <>
         {walmartUrl && (
           <a className="btn btn-primary btn-lg" href={walmartUrl} target="_blank" rel="noopener noreferrer">
-            View at Walmart<span aria-hidden="true"> ↗</span>
+            <span>View at Walmart<span aria-hidden="true"> ↗</span></span>
           </a>
         )}
         <p className="muted small">Tagvello can track items that Smith's carries. This one is only at Walmart.</p>

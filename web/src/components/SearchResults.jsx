@@ -30,7 +30,17 @@ function Prices({ r }) {
         <div key={store} className={compare && Number(price) === lowest ? "is-low" : ""}>
           <dt>{store}</dt>
           <dd className="num">
-            {was && <s>{money(was)}</s>} {price == null ? <span className="search-noprice">See details</span> : money(price)}
+            {was && <s>{money(was)}</s>}
+            {price != null ? (
+              money(price)
+            ) : store === "Walmart" && r.walmart_url ? (
+              // An outside seller has the listing, so there's no price to trust. Same wording as the store boxes.
+              <a href={r.walmart_url} target="_blank" rel="noopener noreferrer" aria-label={`See the price of ${r.name} on Walmart.com`}>
+                See price<span aria-hidden="true"> ↗</span>
+              </a>
+            ) : (
+              <span className="search-noprice">No price</span>
+            )}
           </dd>
         </div>
       ))}
@@ -94,7 +104,7 @@ export default function SearchResults({ q, demo, onAdded, onClose }) {
     if (!atSmiths(r)) {
       return (
         <a className="btn btn-white btn-sm" href={r.walmart_url} target="_blank" rel="noopener noreferrer">
-          View at Walmart<span aria-hidden="true"> ↗</span>
+          <span>View at Walmart<span aria-hidden="true"> ↗</span></span>
         </a>
       );
     }
