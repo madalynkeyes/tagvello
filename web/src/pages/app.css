@@ -931,6 +931,101 @@
   margin: auto 4px 0;
 }
 
+.search-card-link,
+.live-result-link {
+  display: block;
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.search-card-link:hover strong,
+.live-result-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.search-card .muted:not(.search-note) {
+  margin-bottom: 0;
+}
+
+.search-prices {
+  margin: 4px 4px 10px;
+  font-size: 13px;
+}
+
+.search-prices div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--stone);
+}
+
+.search-prices dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.search-prices s {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--stone);
+}
+
+.search-prices .is-low dd {
+  color: var(--green);
+}
+
+.search-noprice {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--stone);
+}
+
+.search-filter {
+  background: var(--soft);
+  align-self: flex-start;
+  width: fit-content;
+  margin-bottom: 12px;
+}
+
+.search-more {
+  display: flex;
+  margin: 14px auto 0;
+}
+
+.search-foot {
+  margin-top: 12px;
+}
+
+/* details page for a search result */
+.find-media {
+  --photo-bg: var(--white);
+  min-height: 420px;
+}
+
+.find-action {
+  align-items: flex-start;
+}
+
+.find-action .target-prompt {
+  margin: 0;
+}
+
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 560;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 /* set-a-target step shown in the card right after Track */
 .target-prompt {
   display: flex;
@@ -1577,6 +1672,15 @@
   .pdp-media { order: 1; }
   .pdp-details { order: 2; }
   .facts-label { order: 3; }
+  .app-header {
+    gap: 14px;
+  }
+  .app-nav a {
+    padding: 0 10px;
+  }
+  .demo-pill {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {
@@ -1654,9 +1758,13 @@
     grid-template-columns: 1fr;
   }
 
-  .product-grid-cards {
+  .product-grid-cards,
+  .search-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+  .find-media {
+    min-height: 300px;
   }
   .pcard-row {
     flex-direction: column;

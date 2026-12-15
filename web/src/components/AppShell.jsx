@@ -46,8 +46,8 @@ export default function AppShell() {
             setQ("");
           }}
         >
-          <label htmlFor="app-q" className="sr-only">Search Smith's to add a product</label>
-          <input id="app-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add a product: search Smith's" autoComplete="off" />
+          <label htmlFor="app-q" className="sr-only">Search Smith's and Walmart</label>
+          <input id="app-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Smith's and Walmart" autoComplete="off" />
           <button aria-label="Search" className="app-search-btn"><SearchIcon width={17} height={17} /></button>
         </form>
         <div className="app-user">

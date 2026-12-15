@@ -8,6 +8,7 @@ import Landing from "./pages/Landing";
 import AppShell from "./components/AppShell";
 import Dashboard from "./pages/Dashboard";
 import Product from "./pages/Product";
+import Find from "./pages/Find";
 import Alerts from "./pages/Alerts";
 import ShoppingList from "./pages/ShoppingList";
 import Profile from "./pages/Profile";
@@ -41,6 +42,7 @@ createRoot(document.getElementById("root")).render(
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/watchlist" element={<Navigate to="/dashboard" replace />} />
           <Route path="/product/:id" element={<Product />} />
+          <Route path="/find" element={<Find />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/list" element={<ShoppingList />} />
           <Route path="/profile" element={<Profile />} />
@@ -48,6 +50,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/demo" element={<AppShell />}>
           <Route index element={<Dashboard />} />
           <Route path="product/:id" element={<Product />} />
+          <Route path="find" element={<Find />} />
           <Route path="alerts" element={<Alerts />} />
           <Route path="list" element={<ShoppingList />} />
           <Route path="profile" element={<Profile />} />
