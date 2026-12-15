@@ -2,16 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
 import Photo from "../components/Photo";
-import { CheckIcon, PlusIcon } from "../components/Icons";
+import SearchResults from "../components/SearchResults";
 import NotifyToggle from "../components/NotifyToggle";
 import { api } from "../lib/api";
-import { authConfigured, signIn } from "../lib/auth";
+import { PENDING_KEY } from "../lib/pending";
 import { bestStoreName, checkedLabel, isStale, money } from "../lib/format";
 import { tintFor } from "../lib/sample";
 import { dealOf, windowLabel } from "../lib/deal";
 import useLoad from "../lib/useLoad";
-
-const PENDING_KEY = "tagvello.pendingTrack";
 
 function statusOf(item) {
   if (item.best_price == null) return { kind: "stale", text: "No price yet" };
@@ -20,142 +18,6 @@ function statusOf(item) {
   const gap = Number(item.best_price) - Number(item.target);
   if (gap <= 0) return { kind: "target", text: "At your target" };
   return { kind: "watch", text: `${money(gap)} to go` };
-}
-
-// After Track: offer to set a target right away, so it isn't forgotten. Skip is fine.
-function TargetPrompt({ item, demo, onDone }) {
-  const [value, setValue] = useState("");
-  const [state, setState] = useState({ status: "idle", error: "" });
-  const suggested = item.best ? (Number(item.best) * 0.9).toFixed(2) : "";
-
-  async function save(e) {
-    e.preventDefault();
-    const n = Number(value || suggested);
-    if (!n || Number.isNaN(n) || n <= 0) {
-      setState({ status: "error", error: "Enter a price above $0." });
-      return;
-    }
-    setState({ status: "saving", error: "" });
-    try {
-      await api.setAlert(item.productId, n, demo);
-      onDone(n);
-    } catch (err) {
-      setState({ status: "error", error: err.message });
-    }
-  }
-
-  return (
-    <form className="target-prompt" onSubmit={save} noValidate>
-      <span className="target-prompt-added"><CheckIcon width={14} height={14} /> Tracking</span>
-      <label htmlFor={`tp-${item.productId}`}>Email me when it drops to</label>
-      <div className="money-input money-input-sm">
-        <span aria-hidden="true">$</span>
-        <input
-          id={`tp-${item.productId}`}
-          inputMode="decimal"
-          autoFocus
-          value={value}
-          placeholder={suggested || "3.49"}
-          onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ""))}
-          aria-invalid={state.status === "error"}
-        />
-      </div>
-      {state.error && <p className="field-error" role="alert">{state.error}</p>}
-      <div className="target-prompt-actions">
-        <button className="btn btn-accent btn-sm" disabled={state.status === "saving"}>
-          {state.status === "saving" ? "Saving…" : "Set target"}
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onDone(null)} disabled={state.status === "saving"}>
-          Skip
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function SearchResults({ q, demo, onAdded, onClose }) {
-  const [state, setState] = useState({ status: "loading", results: [], error: "" });
-  const [adding, setAdding] = useState(null);
-  const [prompt, setPrompt] = useState(null); // the result just tracked, asking for a target
-
-  useEffect(() => {
-    let live = true;
-    setState({ status: "loading", results: [], error: "" });
-    setPrompt(null);
-    api
-      .search(q, demo)
-      .then((r) => live && setState({ status: "done", results: r.slice(0, 6), error: "" }))
-      .catch((e) => live && setState({ status: "error", results: [], error: e.message }));
-    return () => {
-      live = false;
-    };
-  }, [q, demo]);
-
-  async function add(r) {
-    setAdding(r.kroger_product_id);
-    try {
-      const item = await api.track(r.kroger_product_id, demo);
-      setPrompt({
-        krogerId: r.kroger_product_id,
-        name: r.name,
-        productId: item?.product_id ?? Number(String(r.kroger_product_id).replace(/^s/, "")),
-        best: item?.best_price ?? r.price,
-      });
-    } catch (e) {
-      setState((s) => ({ ...s, error: e.message }));
-    } finally {
-      setAdding(null);
-    }
-  }
-
-  // Demo visitors can search live prices; tracking one means signing in first.
-  function signInToTrack(r) {
-    sessionStorage.setItem(PENDING_KEY, r.kroger_product_id);
-    signIn("/dashboard");
-  }
-
-  const liveInDemo = demo && state.results.some((r) => r.live);
-
-  return (
-    <section className="panel search-panel" aria-labelledby="search-title">
-      <div className="panel-head">
-        <h2 id="search-title">Results for “{q}”</h2>
-        <div className="search-head-right">
-          {liveInDemo && <span className="pill pill-good"><span className="pill-dot" />Live Smith's prices</span>}
-          <button className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
-        </div>
-      </div>
-      {state.status === "loading" && <div className="search-row">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton search-skel" />)}</div>}
-      {state.error && <p className="field-error" role="alert">{state.error}</p>}
-      {state.status === "done" && state.results.length === 0 && <p className="muted">Smith's has nothing matching “{q}”. Try the product type, like “chips”.</p>}
-      {state.status === "done" && state.results.length > 0 && (
-        <div className="search-row">
-          {state.results.map((r) => (
-            <div key={r.kroger_product_id} className="search-card">
-              <Photo src={r.image_url} className="search-photo" />
-              <strong>{r.name}</strong>
-              <span className="muted num">{[r.size, money(r.price)].filter(Boolean).join(", ")}</span>
-              {prompt?.krogerId === r.kroger_product_id ? (
-                <TargetPrompt item={prompt} demo={demo} onDone={(target) => onAdded(prompt.name, target)} />
-              ) : demo && r.live ? (
-                authConfigured ? (
-                  <button className="btn btn-primary btn-sm" onClick={() => signInToTrack(r)}>
-                    Sign in to track
-                  </button>
-                ) : (
-                  <span className="muted small search-note">Sign-in isn't set up here</span>
-                )
-              ) : (
-                <button className="btn btn-primary btn-sm" onClick={() => add(r)} disabled={adding === r.kroger_product_id || Boolean(prompt)}>
-                  <PlusIcon width={15} height={15} /> {adding === r.kroger_product_id ? "Adding…" : "Track"}
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
 }
 
 // Column chart: how far today's best price is below each item's usual price.
@@ -325,7 +187,7 @@ export default function Dashboard() {
       {items.length === 0 && data.status !== "error" ? (
         <section className="panel empty-hero">
           <h2>Start with one thing you buy every week.</h2>
-          <p className="muted">Search Smith's in the bar at the top. Tagvello records its price at every nearby store from tomorrow morning on.</p>
+          <p className="muted">Search Smith's and Walmart in the bar at the top. Tagvello checks every store's price each morning from then on.</p>
         </section>
       ) : (
         <>

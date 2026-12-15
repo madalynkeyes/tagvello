@@ -6,12 +6,13 @@ import PriceLine from "../components/PriceLine";
 import StoresMap from "../components/StoresMap";
 import { ArrowLeft, GoogleIcon, MailIcon, SearchIcon } from "../components/Icons";
 import { api, apiConfigured } from "../lib/api";
-import { authConfigured, finishSignIn, getSession, signIn } from "../lib/auth";
+import { finishSignIn, getSession } from "../lib/auth";
 import { money } from "../lib/format";
+import { startTracking } from "../lib/pending";
+import { detailPath, lowestPrice, mixStores, resultKey } from "../lib/search";
 import { sampleHistory, sampleProducts, sampleStats, sampleStorePrices, sampleWatchlist } from "../lib/sample";
 import "./landing.css";
 
-const PENDING_KEY = "tagvello.pendingTrack";
 const hero = sampleProducts[0];
 const heroStores = sampleStorePrices(1);
 const heroHistory = sampleHistory(1);
@@ -22,13 +23,6 @@ const heroLine = [{
 }];
 const phoneItems = sampleWatchlist().slice(0, 4);
 const jamStats = sampleStats(2).find((s) => s.is_lowest_30d) || sampleStats(2)[0];
-
-function startTracking(navigate, krogerId) {
-  if (krogerId) sessionStorage.setItem(PENDING_KEY, krogerId);
-  if (getSession()) navigate("/dashboard");
-  else if (authConfigured) signIn("/dashboard");
-  else navigate("/demo");
-}
 
 function Phone() {
   return (
@@ -121,7 +115,7 @@ function LiveSearch() {
     }
     setState({ status: "loading", results: [], error: "" });
     try {
-      setState({ status: "done", results: (await api.search(query, demo)).slice(0, 4), error: "" });
+      setState({ status: "done", results: mixStores(await api.search(query, demo)).slice(0, 8), error: "" });
     } catch (e) {
       setState({ status: "error", results: [], error: e.message });
     }
@@ -138,8 +132,8 @@ function LiveSearch() {
         }}
       >
         <SearchIcon className="searchbar-icon" />
-        <label htmlFor="live-q" className="sr-only">Search Smith's products</label>
-        <input id="live-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Smith's: bacon, jam, crackers…" autoComplete="off" />
+        <label htmlFor="live-q" className="sr-only">Search Smith's and Walmart products</label>
+        <input id="live-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search bacon, jam, crackers…" autoComplete="off" />
         <button className="btn btn-primary" disabled={state.status === "loading"}>
           {state.status === "loading" ? "Searching…" : "Search"}
         </button>
@@ -147,16 +141,22 @@ function LiveSearch() {
       <div aria-live="polite">
         {state.status === "error" && <p className="results-msg">{state.error}</p>}
         {state.status === "done" && state.results.length === 0 && (
-          <p className="results-msg">Smith's has nothing matching “{q}”. Try the product type, like “chips”.</p>
+          <p className="results-msg">Nothing at Smith's or Walmart matches “{q}”. Try the product type, like “chips”.</p>
         )}
         {state.status === "done" && state.results.length > 0 && (
           <div className="live-results">
             {state.results.map((r) => (
-              <div className="live-result" key={r.kroger_product_id}>
-                <Photo src={r.image_url} className="live-result-photo" />
-                <strong>{r.name}</strong>
-                <span className="live-result-meta">{[r.size, money(r.price)].filter(Boolean).join(", ")}</span>
-                <button className="btn btn-quiet btn-sm" onClick={() => startTracking(navigate, r.kroger_product_id)}>Track this</button>
+              <div className="live-result" key={resultKey(r)}>
+                <Link to={detailPath(getSession() ? "" : "/demo", r)} state={{ result: r, q }} className="live-result-link">
+                  <Photo src={r.image_url} className="live-result-photo" />
+                  <strong>{r.name}</strong>
+                </Link>
+                <span className="live-result-meta">{[r.size, money(lowestPrice(r))].filter(Boolean).join(", ")}</span>
+                {r.kroger_product_id ? (
+                  <button className="btn btn-quiet btn-sm" onClick={() => startTracking(navigate, r.kroger_product_id)}>Track this</button>
+                ) : (
+                  <a className="btn btn-quiet btn-sm" href={r.walmart_url} target="_blank" rel="noopener noreferrer">At Walmart ↗</a>
+                )}
               </div>
             ))}
           </div>

@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useBase, useDemo } from "../components/AppShell";
 import Photo from "../components/Photo";
 import PriceLine from "../components/PriceLine";
+import DealVerdict from "../components/DealVerdict";
+import StorePills from "../components/StorePills";
 import { ArrowLeft, CheckIcon, TrashIcon } from "../components/Icons";
 import { api } from "../lib/api";
 import { checkedLabel, isStale, money, storeName, storeParts, storesSummary } from "../lib/format";
@@ -110,19 +112,6 @@ function AlertForm({ productId, alert, best, demo, onSaved }) {
         </div>
       )}
     </form>
-  );
-}
-
-// "Should I buy it?" The answer to the question every sale tag raises.
-function DealVerdict({ deal }) {
-  return (
-    <section className={`verdict verdict-${deal.kind}`} aria-labelledby="verdict-title">
-      <p className="verdict-eyebrow">Should I buy it?</p>
-      <h2 id="verdict-title" className="verdict-head">
-        <span>{deal.label}.</span> {deal.advice}.
-      </h2>
-      <p className="verdict-reason">{deal.reason}</p>
-    </section>
   );
 }
 
@@ -322,56 +311,7 @@ export default function Product() {
 
           <div className="detail-group">
             <span className="detail-label" id="store-label">Store</span>
-            <div className="store-pills" role="radiogroup" aria-labelledby="store-label">
-              {boxes.map((s, i) => {
-                const { place, brand } = storeParts(s);
-                const noPrice = s.price == null;
-                if (noPrice && s.url) {
-                  // No price Tagvello can trust (e.g. an outside seller has the Walmart listing),
-                  // but the store's own page shows one: link to it instead of a dead box.
-                  return (
-                    <a
-                      key={s.store_id}
-                      href={s.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="store-pill store-pill-out"
-                      aria-label={`See today's price at ${storeName(s)} (opens ${storeName(s)})`}
-                    >
-                      <span className="store-pill-place">{place}</span>
-                      <span className="store-pill-brand">{brand}</span>
-                      <span className="store-pill-price">
-                        <span className="store-pill-see">See price<span aria-hidden="true"> ↗</span></span>
-                      </span>
-                    </a>
-                  );
-                }
-                return (
-                  <button
-                    key={s.store_id}
-                    role="radio"
-                    aria-checked={s.store_id === focusId}
-                    aria-label={noPrice ? `${storeName(s)}, no price yet` : `${storeName(s)}, ${money(s.price)}`}
-                    className="store-pill"
-                    disabled={noPrice}
-                    onClick={() => setFocus(s.store_id)}
-                  >
-                    <span className="store-pill-place">{place}</span>
-                    <span className="store-pill-brand">{brand}</span>
-                    <span className="store-pill-price">
-                      {noPrice ? (
-                        <span className="store-pill-none">No price</span>
-                      ) : (
-                        <>
-                          <span className="num">{money(s.price)}</span>
-                          {i === 0 && <span className="store-pill-best">Lowest</span>}
-                        </>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <StorePills stores={boxes} selected={focusId} onSelect={setFocus} labelId="store-label" />
           </div>
 
           <div className="detail-group">

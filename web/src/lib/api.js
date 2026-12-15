@@ -110,7 +110,7 @@ async function perProduct(fetchOne, demo) {
 }
 
 export const api = {
-  // Search is a public route, so demo mode shows real Smith's results too.
+  // Search is a public route, so demo mode shows real Smith's and Walmart results too.
   // Live results are marked `live` (demo can't track them without signing in).
   // Without an API (local dev), or if it fails, demo falls back to sample products.
   search: (q, demo) => {
@@ -123,6 +123,13 @@ export const api = {
       });
     if (!demo) return live();
     return apiConfigured ? live().catch(sample) : sample();
+  },
+  // Live prices for one search result, tracked or not (public route).
+  lookup: ({ kroger, walmart }) => {
+    const params = new URLSearchParams();
+    if (kroger) params.set("kroger_product_id", kroger);
+    if (walmart) params.set("walmart_item_id", walmart);
+    return request(`/products/lookup?${params}`, { auth: false });
   },
   // Every store Tagvello checks, for a box per store even before it has a price.
   allStores: (demo) =>
