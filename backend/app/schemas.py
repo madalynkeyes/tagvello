@@ -13,7 +13,10 @@ from pydantic import BaseModel, Field
 # --- products -----------------------------------------------------------------
 
 class SearchResult(BaseModel):
-    kroger_product_id: str
+    kroger_product_id: str | None     # None = only Walmart has it
+    walmart_item_id: str | None = None
+    walmart_price: Decimal | None = None
+    walmart_url: str | None = None
     upc: str | None
     name: str
     brand: str | None

@@ -83,6 +83,9 @@ class FakeKroger:
             promo_price=None,
             location_id=location_id,
             page_path=f"/p/test-cheddar/{product_id}")
+    
+    def search_products(self,term,location_id,limit=10):
+        return self.search_results[:limit]
 
 
 @pytest.fixture
@@ -138,6 +141,12 @@ class FakeWalmart:
         if self.fail:
             raise WalmartError("fake Walmart outage")
         return [item for item in self.items.values() if item.item_id in item_ids]
+
+    def search(self,query,limit=10):
+        if self.fail:
+            raise WalmartError("fake Walmart outage")
+        return self.search_results[:limit]
+    
 
 
 @pytest.fixture

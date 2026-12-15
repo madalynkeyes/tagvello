@@ -1,12 +1,18 @@
 """Product search, store comparison, price history, and deal stats."""
 
 import psycopg
+import logging
+import requests
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.db import get_conn
-from app.deps import get_kroger
+from app.deps import get_kroger, get_walmart
 from app.kroger import KrogerClient
 from app.schemas import DealStats, ListingLink, PricePoint, SearchResult, Store, StorePrice
+from app.upc import to_upca
+from app.walmart import WalmartClient, WalmartError, WalmartItem
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -24,6 +30,7 @@ def search_products(
     store_id: int | None = Query(None, description="Tagvello store id to price at (default: first store)"),
     conn: psycopg.Connection = Depends(get_conn),
     kroger: KrogerClient = Depends(get_kroger),
+    walmart: WalmartClient = Depends(get_walmart)
 ):
     """Search Smith's products by keyword, priced at one store."""
     if store_id is None:
@@ -33,20 +40,62 @@ def search_products(
     if store is None:
         raise HTTPException(status_code=404, detail="Store not found")
 
-    return [
-        SearchResult(
-            kroger_product_id=p.product_id,
-            upc=p.upc,
-            name=p.description,
-            brand=p.brand,
-            size=p.size,
-            image_url=p.image_url,
-            regular_price=p.regular_price,
-            promo_price=p.promo_price,
-            price=p.effective_price,
-        )
-        for p in kroger.search_products(q, store["external_location_id"])
-    ]
+    kroger_items =  kroger.search_products(q, store["external_location_id"],limit=20)
+
+    try:
+        walmart_items = walmart.search(q, limit=20)
+    except (WalmartError, requests.RequestException):
+        log.exception("Walmart search failed for %r",q)
+        walmart_items = []
+
+    return merge_results(kroger_items, walmart_items)
+    
+
+def merge_results(kroger_items, walmart_items) -> list[SearchResult]:
+    results = []
+    w_items = {}
+    for item in walmart_items:
+        upca = to_upca(item.upc)
+        if upca is not None:
+            w_items[upca] = item
+
+    for k_item in kroger_items:
+        match = w_items.pop(to_upca(k_item.upc), None)
+        results.append(SearchResult(
+            kroger_product_id=k_item.product_id,
+            walmart_item_id=match.item_id if match else None,
+            walmart_price=match.sale_price if match and match.sold_by_walmart else None,
+            walmart_url=match.url if match else None,
+            upc=k_item.upc,
+            name=k_item.description,
+            brand=k_item.brand,
+            size=k_item.size,
+            image_url=k_item.image_url,
+            regular_price=k_item.regular_price,
+            promo_price=k_item.promo_price,
+            price=k_item.effective_price,
+        ))
+    for w_item in w_items.values():
+        if not w_item.sold_by_walmart:
+            continue
+        results.append(SearchResult(
+            kroger_product_id=None,
+            walmart_item_id=w_item.item_id,
+            walmart_price=w_item.sale_price,
+            walmart_url=w_item.url,
+            upc=w_item.upc,
+            name=w_item.name,
+            brand=w_item.brand,
+            size=w_item.size,
+            image_url=w_item.image_url,
+            regular_price=None,
+            promo_price=None,
+            price=None,
+        ))
+    return results
+
+
+
 
 
 # Compare the latest price at each store for a product id, cheapest first.
