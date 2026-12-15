@@ -146,7 +146,11 @@ class FakeWalmart:
         if self.fail:
             raise WalmartError("fake Walmart outage")
         return self.search_results[:limit]
-    
+
+    def get_item(self, item_id):
+        if self.fail:
+            raise WalmartError("fake Walmart outage")
+        return next((i for i in self.items.values() if i.item_id == item_id), None)
 
 
 @pytest.fixture

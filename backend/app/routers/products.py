@@ -7,10 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.db import get_conn
 from app.deps import get_kroger, get_walmart
-from app.kroger import KrogerClient
-from app.schemas import DealStats, ListingLink, PricePoint, SearchResult, Store, StorePrice
+from app.kroger import KrogerClient, KrogerError
+from app.schemas import DealStats, ListingLink, LookupPrice, PricePoint, ProductLookup, SearchResult, Store, StorePrice
 from app.upc import to_upca
 from app.walmart import WalmartClient, WalmartError, WalmartItem
+from app.pricing import kroger_page_url, quote_from_kroger, quote_from_walmart
 
 log = logging.getLogger(__name__)
 
@@ -94,7 +95,98 @@ def merge_results(kroger_items, walmart_items) -> list[SearchResult]:
         ))
     return results
 
+@router.get("/lookup", response_model=ProductLookup)
+def lookup_product(
+    kroger_product_id: str | None = Query(None),
+    walmart_item_id: str | None = Query(None),
+    conn: psycopg.Connection = Depends(get_conn),
+    kroger: KrogerClient = Depends(get_kroger),
+    walmart: WalmartClient = Depends(get_walmart)
+):
+    # 1. Neither id given -> HTTPException 422
+    if kroger_product_id is None and walmart_item_id is None:
+        raise HTTPException(status_code=422,detail="Item id doesn't exist in Kroger or Walmart")
+    
+    stores = conn.execute(
+        """
+        SELECT s.id AS store_id, s.external_location_id, s.city, s.name AS store_name,
+               s.is_online, r.name AS retailer, r.website
+        FROM stores s
+        JOIN retailers r ON s.retailer_id = r.id
+        ORDER BY s.is_online, s.id
+        """
+    ).fetchall()
 
+    # Walmart first when we have its id: its UPC tells us Kroger's product id.
+    w_item = None
+    if walmart_item_id is not None:
+        try:
+            w_item = walmart.get_item(walmart_item_id)
+        except (WalmartError, requests.RequestException):
+            log.exception("Walmart lookup failed for item %s", walmart_item_id)
+    if kroger_product_id is None and w_item is not None:
+        upca = to_upca(w_item.upc)
+        if upca is not None:
+            kroger_product_id = upca[:-1].zfill(13)   # drop the check digit, pad to 13
+
+    # One Kroger answer per Smith's store: store id -> product
+    k_products = {}
+    if kroger_product_id is not None:
+        for store in stores:
+            if store["retailer"] != "Smith's":
+                continue
+            try:
+                product = kroger.get_product(kroger_product_id, store["external_location_id"])
+            except (KrogerError, requests.RequestException):
+                continue
+            if product is not None:
+                k_products[store["store_id"]] = product
+    k_product = next(iter(k_products.values()), None)   # any one, for the name and photo
+
+    if w_item is None and k_product is not None and k_product.upc:
+        try:
+            w_item = walmart.get_by_upc(k_product.upc)
+        except (WalmartError, requests.RequestException):
+            log.exception("Walmart lookup failed for UPC %s", k_product.upc)
+
+    if k_product is None and w_item is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    info = k_product or w_item
+    row = conn.execute("SELECT id FROM products WHERE gtin = %s", (to_upca(info.upc),)).fetchone()
+
+    prices = []
+    for store in stores:
+        if store["retailer"] == "Walmart":
+            quote = quote_from_walmart(w_item)
+            url = w_item.url if w_item else None
+        else:
+            product = k_products.get(store["store_id"])
+            quote = quote_from_kroger(product)
+            url = kroger_page_url(store["website"], product)
+        prices.append(LookupPrice(
+            store_id=store["store_id"],
+            city=store["city"],
+            store_name=store["store_name"],
+            retailer=store["retailer"],
+            is_online=store["is_online"],
+            url=url,
+            price=(quote.promo_price or quote.regular_price) if quote else None,
+            regular_price=quote.regular_price if quote else None,
+            promo_price=quote.promo_price if quote else None,
+        ))
+    prices.sort(key=lambda p: (p.price is None, p.price or 0))
+
+    return ProductLookup(
+        product_id=row["id"] if row else None,
+        kroger_product_id=k_product.product_id if k_product else None,
+        walmart_item_id=w_item.item_id if w_item else None,
+        name=k_product.description if k_product else w_item.name,
+        brand=info.brand,
+        size=info.size,
+        image_url=info.image_url,
+        stores=prices,
+    )
 
 
 

@@ -88,6 +88,28 @@ class DealStats(BaseModel):
     recommendation: str
     product_id: int
 
+class LookupPrice(BaseModel):
+    store_id: int
+    city: str | None
+    store_name: str
+    retailer: str
+    is_online: bool
+    url: str | None = None
+    price: Decimal | None            # None = not sold there, or no trusted price
+    regular_price: Decimal | None
+    promo_price: Decimal | None
+
+
+class ProductLookup(BaseModel):
+    product_id: int | None           # set if Tagvello already has this product
+    kroger_product_id: str | None
+    walmart_item_id: str | None
+    name: str
+    brand: str | None
+    size: str | None
+    image_url: str | None
+    stores: list[LookupPrice]        # one per store, cheapest first, no-price last
+
 
 # --- watchlist ------------------------------------------------------------------
 
