@@ -15,6 +15,7 @@ import "./landing.css";
 
 const hero = sampleProducts[0];
 const heroStores = sampleStorePrices(1);
+const mapStores = sampleStorePrices(4); // a national brand, so Walmart.com is in the list too
 const heroHistory = sampleHistory(1);
 const heroLine = [{
   key: 1,
@@ -39,7 +40,7 @@ function Phone() {
         <p className="phone-hello">Good morning</p>
         <div className="phone-total">
           <span>Under your targets today</span>
-          <strong className="num">4 items</strong>
+          <strong className="num">3 items</strong>
         </div>
         <ul className="phone-list">
           {phoneItems.map((it) => (
@@ -247,7 +248,7 @@ export default function Landing() {
           <div className="hero-copy">
             <h1 id="hero-title">Buy it when the price is <span>right.</span></h1>
             <p className="hero-sub">
-              Tagvello tracks the groceries you buy at every Smith's near you, checks prices each morning, and
+              Tagvello tracks the groceries you buy at five Smith's stores and Walmart.com, checks prices each morning, and
               emails you the moment one drops below your target.
             </p>
             <div className="hero-actions">
@@ -289,7 +290,7 @@ export default function Landing() {
 
       <section id="products" className="fan-section" aria-labelledby="fan-title">
         <h2 id="fan-title">Track the groceries you buy every week.</h2>
-        <p className="section-sub">Save an item once. Tagvello records its price at each nearby store every morning, so you can see what it really costs.</p>
+        <p className="section-sub">Save an item once. Tagvello records its price at every store each morning, so you can see what it really costs.</p>
         <FanRow>
           {sampleProducts.map((p, i) => {
             const best = sampleStorePrices(p.product_id)[0];
@@ -317,10 +318,10 @@ export default function Landing() {
 
       <section id="stores" className="band wrap" aria-labelledby="stores-title">
         <div className="band-head">
-          <h2 id="stores-title">Every Smith's near you, side by side.</h2>
-          <p>Tagvello checks five Smith's stores from Lehi to Spanish Fork. One alert watches all of them, so you know which one to drive to.</p>
+          <h2 id="stores-title">Every store, side by side.</h2>
+          <p>Tagvello checks five Smith's stores from North Ogden to Provo, plus Walmart.com. One alert watches all of them, so you know where to buy.</p>
         </div>
-        <StoresMap stores={heroStores} productLabel="Thick cut bacon, 24 oz" />
+        <StoresMap stores={mapStores} productLabel="Cheerios Family Size, 18 oz" />
       </section>
 
       <section id="sales" className="band wrap" aria-labelledby="sales-title">
@@ -373,7 +374,7 @@ export default function Landing() {
           </div>
           <div className="fact" tabIndex={0}>
             <strong>Track it automatically.</strong>
-            <p>Every morning, Tagvello checks the price of everything on your watchlist at each nearby store, so you never have to.</p>
+            <p>Every morning, Tagvello checks the price of everything on your watchlist at every store, so you never have to.</p>
           </div>
           <div className="fact fact-accent" tabIndex={0}>
             <strong>Buy it when the price is right.</strong>
@@ -389,7 +390,7 @@ export default function Landing() {
         </div>
         <div className="flow" role="list">
           {[
-            ["Kroger Public API", "Store-by-store prices"],
+            ["Kroger and Walmart APIs", "Live prices from both"],
             ["Daily worker", "AWS Lambda, 6:00 am"],
             ["PostgreSQL", "Amazon RDS, full price history"],
             ["FastAPI", "Lambda behind API Gateway"],
@@ -421,7 +422,7 @@ export default function Landing() {
       <footer className="site-footer wrap">
         <Logo />
         <p>Built by Madalyn Keyes for BYU CS 452. <a href="https://github.com/madalynkeyes/tagvello">Source on GitHub</a></p>
-        <p className="site-footer-note">Prices and product photos come from the Kroger Public API. Tagvello isn't affiliated with Kroger or Smith's.</p>
+        <p className="site-footer-note">Prices and product photos come from the Kroger Public API and Walmart's Affiliate API. Tagvello isn't affiliated with Kroger, Smith's or Walmart.</p>
       </footer>
     </div>
   );

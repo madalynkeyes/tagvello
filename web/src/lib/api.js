@@ -134,7 +134,7 @@ export const api = {
   // Every store Tagvello checks, for a box per store even before it has a price.
   allStores: (demo) =>
     demo
-      ? wait(150).then(() => sampleStores.map((s) => ({ ...s, name: `${s.city} Smith's`, retailer: "Smith's", is_online: false })))
+      ? wait(150).then(() => sampleStores.map((s) => ({ ...s, name: s.store_name })))
       : request("/products/stores", { auth: false }),
   // Product page links per store, including stores without a price (older API: none).
   links: (id, demo) => (demo ? wait(150).then(() => []) : request(`/products/${id}/links`, { auth: false })),

@@ -56,7 +56,7 @@ export default function Alerts() {
         <div>
           <h1>Price alerts</h1>
           <p className="muted">
-            Green bell: you'll get an email when any Smith's reaches your target. Gray bell: notifications are off, and your target is kept.
+            Green bell: you'll get an email when any store reaches your target. Gray bell: notifications are off, and your target is kept.
           </p>
         </div>
       </div>

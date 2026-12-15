@@ -188,7 +188,7 @@ export default function Profile() {
               <p className="muted">
                 {d?.emails_enabled === false
                   ? "Paused. You won't get any emails, and your targets and alerts are kept for when you turn this back on."
-                  : `On. Emails go to ${email || "your Google email"} when any Smith's reaches one of your targets.`}
+                  : `On. Emails go to ${email || "your Google email"} when any store reaches one of your targets.`}
               </p>
             </div>
             <Switch id="emails-switch" on={d?.emails_enabled !== false} busy={saving || me.status === "loading"} onChange={setEmails} label="Price-drop emails" />
